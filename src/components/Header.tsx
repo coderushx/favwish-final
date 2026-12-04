@@ -70,7 +70,7 @@ export const Header: React.FC = () => {
               FavWish
               <span className="text-rose-500 text-lg inline-block animate-bounce">🎁</span>
             </h1>
-            <span className="text-[10px] uppercase font-montserrat tracking-widest text-rose-500 block -mt-1 font-semibold">Shop. Gift. Smile.</span>
+            <span className="text-[8.5px] sm:text-[9.5px] uppercase font-montserrat tracking-wider text-rose-500 block -mt-0.5 font-semibold leading-tight sm:whitespace-nowrap">Make Every Moment Worth Gifting</span>
           </div>
         </div>
 
