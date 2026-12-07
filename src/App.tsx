@@ -9,7 +9,7 @@ import { CartPage } from './components/CartPage';
 import { CheckoutPage } from './components/CheckoutPage';
 import { AccountPages } from './components/AccountPages';
 import { motion, AnimatePresence } from 'motion/react';
-import { Gift } from 'lucide-react';
+import { Crown } from 'lucide-react';
 
 const MainLayout: React.FC = () => {
   const { page } = useApp();
@@ -35,7 +35,7 @@ const MainLayout: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col min-h-screen bg-brand-cream/40" id="main-layout">
+    <div className="flex flex-col min-h-screen bg-brand-cream text-brand-dark" id="main-layout">
       {/* Sticky Top Header Navigation */}
       <Header />
 
@@ -44,10 +44,10 @@ const MainLayout: React.FC = () => {
         <AnimatePresence mode="wait">
           <motion.div
             key={page}
-            initial={{ opacity: 0, y: 10 }}
+            initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -10 }}
-            transition={{ duration: 0.28, ease: 'easeOut' }}
+            exit={{ opacity: 0, y: -8 }}
+            transition={{ duration: 0.24, ease: 'easeOut' }}
             className="w-full h-full"
           >
             {renderPage()}
@@ -67,7 +67,7 @@ export default function App() {
   useEffect(() => {
     const timer = setTimeout(() => {
       setLoading(false);
-    }, 2500); // 2.5 seconds loading screen
+    }, 1800);
     return () => clearTimeout(timer);
   }, []);
 
@@ -77,49 +77,26 @@ export default function App() {
         {loading ? (
           <motion.div
             key="loading-screen"
-            className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-brand-cream"
+            className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-brand-maroon text-brand-cream"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            exit={{ opacity: 0, transition: { duration: 0.6, ease: 'easeInOut' } }}
+            exit={{ opacity: 0, transition: { duration: 0.45, ease: 'easeInOut' } }}
           >
             <motion.div
-              initial={{ scale: 0.8, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              transition={{ duration: 0.8, ease: "easeOut" }}
-              className="flex flex-col items-center"
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.6, ease: 'easeOut' }}
+              className="flex flex-col items-center border border-brand-gold-bright/35 px-12 py-10 bg-brand-wine/40"
             >
-              <div className="relative">
-                <motion.div
-                  animate={{ 
-                    scale: [1, 1.1, 1],
-                  }}
-                  transition={{ 
-                    duration: 1.5,
-                    repeat: Infinity,
-                    ease: "easeInOut"
-                  }}
-                >
-                  <Gift className="w-16 h-16 text-brand-maroon mb-4" fill="currentColor" />
-                </motion.div>
-                <motion.div 
-                  className="absolute inset-0 text-brand-rose blur-md opacity-50"
-                  animate={{ 
-                    scale: [1, 1.3, 1],
-                  }}
-                  transition={{ 
-                    duration: 1.5,
-                    repeat: Infinity,
-                    ease: "easeInOut"
-                  }}
-                >
-                  <Gift className="w-16 h-16" fill="currentColor" />
-                </motion.div>
+              <div className="w-14 h-14 flex items-center justify-center border border-brand-gold-bright/50 bg-brand-maroon mb-5">
+                <Crown className="w-7 h-7 text-brand-gold-bright" strokeWidth={1.6} />
               </div>
-              <h1 className="font-serif text-3xl font-bold text-brand-maroon tracking-tight">
+              <h1 className="font-serif text-4xl font-semibold text-brand-cream tracking-wide">
                 FavWish
               </h1>
-              <p className="text-sm font-medium text-brand-rose tracking-widest uppercase mt-2">
-                A Registry of Love & Friendship
+              <div className="w-12 h-px bg-brand-gold-bright/60 my-3" />
+              <p className="text-[11px] font-medium text-brand-gold-light tracking-[0.24em] uppercase">
+                Make Every Moment Worth Gifting
               </p>
             </motion.div>
           </motion.div>
@@ -128,7 +105,7 @@ export default function App() {
             key="main-app"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            transition={{ duration: 0.8 }}
+            transition={{ duration: 0.5 }}
             className="w-full h-full"
           >
             <MainLayout />

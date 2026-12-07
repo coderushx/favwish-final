@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Send, Sparkles, CheckCircle2, AlertCircle, Loader2, Key } from 'lucide-react';
+import { X, Crown, CheckCircle2, AlertCircle, Loader2, Key } from 'lucide-react';
 import { CATEGORIES, OCCASIONS } from '../data/products';
 import { useApp } from '../context/AppContext';
 import { sendProductToN8nWebhook } from '../lib/webhook';
@@ -21,7 +21,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({ isOpen, onClos
   const [description, setDescription] = useState('');
   const [imageUrl, setImageUrl] = useState('');
   const [additionalImages, setAdditionalImages] = useState('');
-  const [authToken, setAuthToken] = useState('');
+  const [authToken] = useState('');
   const [authUsername, setAuthUsername] = useState('');
   const [authPassword, setAuthPassword] = useState('');
   const [showAuthField, setShowAuthField] = useState(false);
@@ -81,30 +81,25 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({ isOpen, onClos
     setIsSubmitting(true);
     setStatusMessage(null);
 
-    // Compute credentials if provided
     let combinedAuth = authToken.trim();
     if (authUsername.trim() || authPassword.trim()) {
       combinedAuth = `${authUsername.trim()}:${authPassword.trim()}`;
     }
 
     try {
-      // 1. Send to n8n Production Webhook via safe backend proxy
       const response = await sendProductToN8nWebhook(newProduct, combinedAuth || undefined);
-
-      // 2. Add product locally to registry catalog so user immediately sees it
       addProduct(newProduct);
 
       if (response.success || response.status === 200 || response.status === 201) {
         setStatusMessage({
           type: 'success',
-          text: `Product created and automatically synced with webhook!`
+          text: 'Product created and automatically synced with webhook!'
         });
         setTimeout(() => {
           onClose();
           viewProduct(newProductId);
         }, 1600);
       } else {
-        // n8n returned a non-200 status (e.g. 403 authorization required)
         const errMsg = typeof response.data === 'object' && response.data?.message
           ? response.data.message
           : JSON.stringify(response.data);
@@ -129,27 +124,27 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({ isOpen, onClos
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs animate-fadeIn">
-      <div className="relative w-full max-w-xl max-h-[90vh] bg-white rounded-2xl shadow-2xl border border-rose-100 flex flex-col overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-brand-maroon/65 backdrop-blur-xs">
+      <div className="relative w-full max-w-xl max-h-[90vh] bg-brand-ivory rounded-sm shadow-2xl border border-brand-gold/60 flex flex-col overflow-hidden">
         {/* Header */}
-        <div className="px-6 py-4 bg-gradient-to-r from-rose-50 to-amber-50/40 border-b border-rose-100 flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-full bg-rose-500 text-white flex items-center justify-center shadow-xs">
-              <Sparkles size={16} />
+        <div className="px-6 py-4 bg-brand-maroon text-brand-cream border-b border-brand-gold/40 flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-sm bg-brand-wine border border-brand-gold-bright/60 text-brand-gold-bright flex items-center justify-center">
+              <Crown size={16} />
             </div>
             <div>
-              <h2 className="font-serif font-bold text-lg text-gray-900 leading-tight">
+              <h2 className="font-serif font-semibold text-xl text-brand-ivory leading-tight">
                 Add New Product
               </h2>
-              <p className="text-[11px] text-gray-500 font-medium">
-                New products are automatically synced to your automation webhook
+              <p className="text-[11px] text-brand-gold-light/85 font-medium">
+                New items are automatically synced to your automation webhook
               </p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded-lg text-gray-400 hover:text-gray-700 hover:bg-white/80 transition-colors cursor-pointer"
+            className="p-1.5 rounded-sm text-brand-cream/70 hover:text-brand-gold-bright transition-colors cursor-pointer"
           >
             <X size={18} />
           </button>
@@ -157,24 +152,23 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({ isOpen, onClos
 
         {/* Form Body */}
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-4 text-xs">
-          {/* Status feedback banner */}
           {statusMessage && (
             <div
-              className={`p-3.5 rounded-xl border flex items-start gap-2.5 ${
+              className={`p-3.5 rounded-sm border flex items-start gap-2.5 ${
                 statusMessage.type === 'success'
-                  ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
-                  : 'bg-amber-50 border-amber-200 text-amber-900'
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                  : 'bg-brand-gold-light/70 border-brand-gold/60 text-brand-maroon'
               }`}
             >
               {statusMessage.type === 'success' ? (
-                <CheckCircle2 size={16} className="text-emerald-600 shrink-0 mt-0.5" />
+                <CheckCircle2 size={16} className="text-emerald-700 shrink-0 mt-0.5" />
               ) : (
-                <AlertCircle size={16} className="text-amber-600 shrink-0 mt-0.5" />
+                <AlertCircle size={16} className="text-brand-gold shrink-0 mt-0.5" />
               )}
               <div className="flex-1">
                 <p className="font-semibold">{statusMessage.text}</p>
                 {statusMessage.details && (
-                  <p className="mt-1 font-mono text-[10px] opacity-90 break-all bg-white/70 p-1.5 rounded border border-current/20">
+                  <p className="mt-1 font-mono text-[10px] opacity-90 break-all bg-brand-ivory p-1.5 rounded-sm border border-brand-pink">
                     {statusMessage.details}
                   </p>
                 )}
@@ -182,9 +176,8 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({ isOpen, onClos
             </div>
           )}
 
-          {/* Product Name */}
           <div>
-            <label className="block text-gray-700 font-bold uppercase text-[10px] mb-1">
+            <label className="block text-brand-maroon font-semibold uppercase tracking-wider text-[10px] mb-1">
               Product Title *
             </label>
             <input
@@ -193,20 +186,19 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({ isOpen, onClos
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. Glowing Galaxy Rose Table Lamp with Glass Dome"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-rose-200 focus:outline-none focus:ring-2 focus:ring-rose-400 focus:border-rose-400 text-xs"
+              className="w-full px-3.5 py-2.5 rounded-sm border border-brand-pink bg-brand-cream/50 focus:outline-none focus:border-brand-gold text-xs"
             />
           </div>
 
-          {/* Category & Occasion */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-gray-700 font-bold uppercase text-[10px] mb-1">
+              <label className="block text-brand-maroon font-semibold uppercase tracking-wider text-[10px] mb-1">
                 Category
               </label>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-rose-200 focus:outline-none focus:ring-2 focus:ring-rose-400 bg-white cursor-pointer text-xs"
+                className="w-full px-3 py-2 rounded-sm border border-brand-pink focus:outline-none focus:border-brand-gold bg-brand-cream/50 cursor-pointer text-xs"
               >
                 {CATEGORIES.map(cat => (
                   <option key={cat} value={cat}>{cat}</option>
@@ -214,13 +206,13 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({ isOpen, onClos
               </select>
             </div>
             <div>
-              <label className="block text-gray-700 font-bold uppercase text-[10px] mb-1">
+              <label className="block text-brand-maroon font-semibold uppercase tracking-wider text-[10px] mb-1">
                 Occasion
               </label>
               <select
                 value={occasion}
                 onChange={(e) => setOccasion(e.target.value)}
-                className="w-full px-3 py-2 rounded-xl border border-rose-200 focus:outline-none focus:ring-2 focus:ring-rose-400 bg-white cursor-pointer text-xs"
+                className="w-full px-3 py-2 rounded-sm border border-brand-pink focus:outline-none focus:border-brand-gold bg-brand-cream/50 cursor-pointer text-xs"
               >
                 {OCCASIONS.map(occ => (
                   <option key={occ} value={occ}>{occ}</option>
@@ -229,10 +221,9 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({ isOpen, onClos
             </div>
           </div>
 
-          {/* Pricing */}
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <label className="block text-gray-700 font-bold uppercase text-[10px] mb-1">
+              <label className="block text-brand-maroon font-semibold uppercase tracking-wider text-[10px] mb-1">
                 Sale Price (₹) *
               </label>
               <input
@@ -242,11 +233,11 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({ isOpen, onClos
                 value={price}
                 onChange={(e) => setPrice(e.target.value)}
                 placeholder="399"
-                className="w-full px-3.5 py-2 rounded-xl border border-rose-200 focus:outline-none focus:ring-2 focus:ring-rose-400 font-mono text-xs"
+                className="w-full px-3.5 py-2 rounded-sm border border-brand-pink bg-brand-cream/50 focus:outline-none focus:border-brand-gold font-mono text-xs"
               />
             </div>
             <div>
-              <label className="block text-gray-700 font-bold uppercase text-[10px] mb-1">
+              <label className="block text-brand-maroon font-semibold uppercase tracking-wider text-[10px] mb-1">
                 Original Price / M.R.P. (₹)
               </label>
               <input
@@ -255,28 +246,26 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({ isOpen, onClos
                 value={originalPrice}
                 onChange={(e) => setOriginalPrice(e.target.value)}
                 placeholder="599"
-                className="w-full px-3.5 py-2 rounded-xl border border-rose-200 focus:outline-none focus:ring-2 focus:ring-rose-400 font-mono text-xs"
+                className="w-full px-3.5 py-2 rounded-sm border border-brand-pink bg-brand-cream/50 focus:outline-none focus:border-brand-gold font-mono text-xs"
               />
             </div>
           </div>
 
-          {/* Description */}
           <div>
-            <label className="block text-gray-700 font-bold uppercase text-[10px] mb-1">
+            <label className="block text-brand-maroon font-semibold uppercase tracking-wider text-[10px] mb-1">
               Description
             </label>
             <textarea
               rows={2}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Short description for the gift token..."
-              className="w-full px-3.5 py-2 rounded-xl border border-rose-200 focus:outline-none focus:ring-2 focus:ring-rose-400 text-xs"
+              placeholder="Short description for the gift keepsake..."
+              className="w-full px-3.5 py-2 rounded-sm border border-brand-pink bg-brand-cream/50 focus:outline-none focus:border-brand-gold text-xs"
             />
           </div>
 
-          {/* Image URLs */}
           <div>
-            <label className="block text-gray-700 font-bold uppercase text-[10px] mb-1">
+            <label className="block text-brand-maroon font-semibold uppercase tracking-wider text-[10px] mb-1">
               Primary Image URL
             </label>
             <input
@@ -284,12 +273,12 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({ isOpen, onClos
               value={imageUrl}
               onChange={(e) => setImageUrl(e.target.value)}
               placeholder="https://images.unsplash.com/... or image link"
-              className="w-full px-3.5 py-2 rounded-xl border border-rose-200 focus:outline-none focus:ring-2 focus:ring-rose-400 font-mono text-xs"
+              className="w-full px-3.5 py-2 rounded-sm border border-brand-pink bg-brand-cream/50 focus:outline-none focus:border-brand-gold font-mono text-xs"
             />
           </div>
 
           <div>
-            <label className="block text-gray-700 font-bold uppercase text-[10px] mb-1">
+            <label className="block text-brand-maroon font-semibold uppercase tracking-wider text-[10px] mb-1">
               Additional Image URLs (one per line)
             </label>
             <textarea
@@ -297,44 +286,43 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({ isOpen, onClos
               value={additionalImages}
               onChange={(e) => setAdditionalImages(e.target.value)}
               placeholder="https://...&#10;https://..."
-              className="w-full px-3.5 py-2 rounded-xl border border-rose-200 focus:outline-none focus:ring-2 focus:ring-rose-400 font-mono text-xs"
+              className="w-full px-3.5 py-2 rounded-sm border border-brand-pink bg-brand-cream/50 focus:outline-none focus:border-brand-gold font-mono text-xs"
             />
           </div>
 
-          {/* Optional Webhook Authentication Credentials */}
           <div className="pt-1">
             <button
               type="button"
               onClick={() => setShowAuthField(!showAuthField)}
-              className="text-[11px] text-rose-600 hover:text-rose-800 font-semibold flex items-center gap-1 cursor-pointer"
+              className="text-[11px] text-brand-wine hover:text-brand-maroon font-semibold flex items-center gap-1 cursor-pointer"
             >
               <Key size={12} />
               {showAuthField ? 'Hide Webhook Access Credentials' : 'Webhook Access Credentials (If Basic Auth required)'}
             </button>
             {showAuthField && (
-              <div className="mt-2 p-3.5 bg-gray-50 rounded-xl border border-gray-200 space-y-2.5">
-                <p className="text-[10px] text-gray-500">
-                  Your n8n webhook is protected by Basic Authentication (<code className="font-mono text-rose-600">Basic realm="Webhook"</code>). Enter your credentials below if not set in server environment:
+              <div className="mt-2 p-3.5 bg-brand-blush/50 rounded-sm border border-brand-pink space-y-2.5">
+                <p className="text-[10px] text-brand-muted">
+                  Your n8n webhook is protected by Basic Authentication (<code className="font-mono text-brand-maroon">Basic realm="Webhook"</code>). Enter credentials below if not set in the server environment:
                 </p>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
-                    <label className="block text-gray-600 text-[10px] font-semibold mb-0.5">Username:</label>
+                    <label className="block text-brand-muted text-[10px] font-semibold mb-0.5">Username:</label>
                     <input
                       type="text"
                       value={authUsername}
                       onChange={(e) => setAuthUsername(e.target.value)}
                       placeholder="n8n Basic Auth User"
-                      className="w-full px-2.5 py-1.5 rounded-lg border border-gray-300 font-mono text-xs focus:outline-none focus:ring-1 focus:ring-rose-400 bg-white"
+                      className="w-full px-2.5 py-1.5 rounded-sm border border-brand-pink font-mono text-xs focus:outline-none focus:border-brand-gold bg-brand-ivory"
                     />
                   </div>
                   <div>
-                    <label className="block text-gray-600 text-[10px] font-semibold mb-0.5">Password / Token:</label>
+                    <label className="block text-brand-muted text-[10px] font-semibold mb-0.5">Password / Token:</label>
                     <input
                       type="password"
                       value={authPassword}
                       onChange={(e) => setAuthPassword(e.target.value)}
                       placeholder="n8n Basic Auth Pass"
-                      className="w-full px-2.5 py-1.5 rounded-lg border border-gray-300 font-mono text-xs focus:outline-none focus:ring-1 focus:ring-rose-400 bg-white"
+                      className="w-full px-2.5 py-1.5 rounded-sm border border-brand-pink font-mono text-xs focus:outline-none focus:border-brand-gold bg-brand-ivory"
                     />
                   </div>
                 </div>
@@ -342,13 +330,12 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({ isOpen, onClos
             )}
           </div>
 
-          {/* Form Actions */}
-          <div className="pt-3 border-t border-gray-100 flex items-center justify-end gap-3">
+          <div className="pt-3 border-t border-brand-pink/60 flex items-center justify-end gap-3">
             <button
               type="button"
               onClick={onClose}
               disabled={isSubmitting}
-              className="px-4 py-2 rounded-xl border border-gray-200 hover:bg-gray-50 text-gray-600 font-semibold cursor-pointer transition-colors"
+              className="px-4 py-2 rounded-sm border border-brand-pink hover:bg-brand-blush text-brand-maroon font-semibold cursor-pointer transition-colors"
             >
               Cancel
             </button>
@@ -356,7 +343,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({ isOpen, onClos
               type="submit"
               disabled={isSubmitting}
               id="add-product-submit-button"
-              className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-rose-500 to-rose-600 hover:from-rose-600 hover:to-rose-700 text-white font-bold flex items-center gap-2 shadow-xs cursor-pointer transition-all disabled:opacity-50"
+              className="px-6 py-2.5 rounded-sm bg-brand-maroon hover:bg-brand-wine text-brand-gold-light font-semibold flex items-center gap-2 border border-brand-gold/50 cursor-pointer transition-colors disabled:opacity-50"
             >
               {isSubmitting ? (
                 <>

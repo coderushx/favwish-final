@@ -1,20 +1,25 @@
-@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400..900;1,400..900&family=Inter:wght@300;400;500;600;700;800&family=Montserrat:wght@300;400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,400;1,600&family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap');
 @import "tailwindcss";
 
 @theme {
-  --font-serif: "Playfair Display", Georgia, serif;
-  --font-sans: "Inter", system-ui, sans-serif;
-  --font-montserrat: "Montserrat", sans-serif;
-  
-  --color-brand-blush: #fff1f3;
-  --color-brand-pink: #fecdd3;
-  --color-brand-rose: #f43f5e;
-  --color-brand-wine: #e11d48;
-  --color-brand-maroon: #e11d48;
-  --color-brand-gold: #d97706;
-  --color-brand-gold-light: #fef3c7;
-  --color-brand-cream: #fcf9f8;
-  --color-brand-dark: #1f2937;
+  --font-serif: "Cormorant Garamond", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+  --font-montserrat: "Plus Jakarta Sans", system-ui, sans-serif;
+
+  /* Retro Royal Palette: Ivory Parchment, Velvet Burgundy & Burnished Antique Gold */
+  --color-brand-blush: #F3ECE0;
+  --color-brand-pink: #D8C7A6;
+  --color-brand-rose: #7B1B32;
+  --color-brand-wine: #5C1326;
+  --color-brand-maroon: #4A0E1E;
+  --color-brand-gold: #A67C2E;
+  --color-brand-gold-bright: #C69738;
+  --color-brand-gold-light: #F5EBD6;
+  --color-brand-cream: #FAF6EE;
+  --color-brand-ivory: #FFFDF8;
+  --color-brand-dark: #1F191A;
+  --color-brand-muted: #5C504A;
 }
 
 /* Base style enhancements */
@@ -22,13 +27,14 @@ body {
   background-color: var(--color-brand-cream);
   color: var(--color-brand-dark);
   font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
 }
 
 h1, h2, h3, h4, .font-serif {
   font-family: var(--font-serif);
 }
 
-/* Custom scrollbar for an elegant feel */
+/* Custom scrollbar for a refined royal feel */
 ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
@@ -41,7 +47,7 @@ h1, h2, h3, h4, .font-serif {
   border-radius: 4px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--color-brand-rose);
+  background: var(--color-brand-gold);
 }
 
 /* Hide spin buttons on input number */

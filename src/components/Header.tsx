@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useApp } from '../context/AppContext';
-import { ShoppingBag, Search, User, Gift, Menu, X, ChevronDown, Sparkles, Plus } from 'lucide-react';
+import { ShoppingBag, Search, User, Gift, Menu, X, ChevronDown, Crown, Plus } from 'lucide-react';
 import { CATEGORIES } from '../data/products';
 import { AddProductModal } from './AddProductModal';
 
@@ -48,64 +48,79 @@ export const Header: React.FC = () => {
   };
 
   return (
-    <header className="sticky top-0 z-50 w-full bg-white/95 backdrop-blur-md text-gray-800 shadow-xs border-b border-rose-100/80" id="app-header">
-      {/* Top Banner Alert Bar */}
-      <div className="bg-rose-50 text-xs text-rose-900 py-1.5 px-4 text-center font-medium tracking-wide flex items-center justify-center gap-2 border-b border-rose-100/80">
-        <Sparkles size={13} className="animate-pulse text-amber-500" />
-        <span>Meaningful Gifts Delivered Worldwide - Free Delivery on Orders Over ₹999! Use Code <strong className="text-rose-700 hover:underline cursor-pointer font-bold" onClick={() => { setPage('cart'); }}>GIFT20</strong> for 20% off</span>
+    <header className="sticky top-0 z-50 w-full bg-brand-ivory/95 backdrop-blur-md text-brand-dark border-b border-brand-pink/80" id="app-header">
+      {/* Slim Regal Announcement Bar */}
+      <div className="bg-brand-maroon text-[11px] text-brand-cream/95 py-1.5 px-4 text-center font-medium tracking-wide flex items-center justify-center gap-2 border-b border-brand-gold/40">
+        <Crown size={12} className="text-brand-gold-bright shrink-0" />
+        <span>
+          Complimentary Delivery Worldwide on Orders Over ₹999 · Use Code{' '}
+          <button
+            type="button"
+            onClick={() => setPage('cart')}
+            className="text-brand-gold-bright hover:underline cursor-pointer font-mono font-semibold tracking-wider"
+          >
+            GIFT20
+          </button>{' '}
+          for 20% Off
+        </span>
       </div>
 
       {/* Main Header Container */}
       <div className="max-w-7xl mx-auto px-4 md:px-6 py-2.5 flex items-center justify-between gap-4">
-        {/* Logo */}
-        <div 
+        {/* Brand Crest & Wordmark */}
+        <div
           onClick={() => setPage('home')}
-          className="flex items-center gap-2 cursor-pointer select-none group min-w-fit"
+          className="flex items-center gap-2.5 cursor-pointer select-none group min-w-fit"
         >
-          <div className="w-10 h-10 rounded-full bg-rose-100/80 flex items-center justify-center border border-rose-200 group-hover:bg-rose-200/80 transition-all shadow-2xs">
-            <Gift className="text-rose-600 group-hover:scale-110 transition-transform duration-300" size={22} />
+          <div className="w-10 h-10 rounded-sm bg-brand-maroon flex items-center justify-center border border-brand-gold-bright/70 group-hover:bg-brand-wine transition-colors">
+            <Crown className="text-brand-gold-bright" size={20} strokeWidth={1.7} />
           </div>
           <div>
-            <h1 className="font-serif text-2xl font-extrabold tracking-tight bg-gradient-to-r from-rose-600 via-rose-500 to-amber-600 bg-clip-text text-transparent flex items-center gap-1">
+            <h1 className="font-serif text-2xl sm:text-[26px] font-bold tracking-tight text-brand-maroon leading-none">
               FavWish
-              <span className="text-rose-500 text-lg inline-block animate-bounce">🎁</span>
             </h1>
-            <span className="text-[8.5px] sm:text-[9.5px] uppercase font-montserrat tracking-wider text-rose-500 block -mt-0.5 font-semibold leading-tight sm:whitespace-nowrap">Make Every Moment Worth Gifting</span>
+            <span className="text-[8.5px] sm:text-[9.5px] uppercase tracking-[0.14em] text-brand-gold block mt-1 font-semibold leading-tight sm:whitespace-nowrap">
+              Make Every Moment Worth Gifting
+            </span>
           </div>
         </div>
 
-        {/* Dense Search Bar */}
-        <form onSubmit={handleSearchSubmit} className="hidden md:flex flex-1 max-w-2xl bg-white rounded-xl overflow-hidden border-2 border-rose-200/90 shadow-2xs focus-within:ring-2 focus-within:ring-rose-400 focus-within:border-rose-400 transition-all">
+        {/* Search Bar */}
+        <form
+          onSubmit={handleSearchSubmit}
+          className="hidden md:flex flex-1 max-w-2xl bg-brand-cream/60 rounded-sm overflow-hidden border border-brand-pink focus-within:ring-1 focus-within:ring-brand-gold focus-within:border-brand-gold transition-all"
+        >
           <div className="relative">
             <select
               value={selectedCat}
               onChange={(e) => setSelectedCat(e.target.value)}
-              className="bg-rose-50/70 text-gray-800 text-xs px-3 h-full pr-7 border-r border-rose-200 cursor-pointer font-medium focus:outline-none appearance-none hover:bg-rose-100/60"
+              className="bg-brand-blush text-brand-maroon text-xs px-3 h-full pr-7 border-r border-brand-pink cursor-pointer font-semibold focus:outline-none appearance-none hover:bg-brand-gold-light/60"
             >
               <option value="All">All Departments</option>
               {CATEGORIES.map(cat => (
                 <option key={cat} value={cat}>{cat}</option>
               ))}
             </select>
-            <ChevronDown size={12} className="absolute right-2 top-1/2 -translate-y-1/2 text-rose-600 pointer-events-none" />
+            <ChevronDown size={12} className="absolute right-2 top-1/2 -translate-y-1/2 text-brand-maroon pointer-events-none" />
           </div>
           <input
             type="text"
             value={localSearch}
             onChange={(e) => setLocalSearch(e.target.value)}
-            placeholder="Search matching bracelets, customized mugs, keychains, teddy bears..."
-            className="flex-1 px-4 py-2 text-sm text-gray-800 placeholder:text-gray-400 focus:outline-none"
+            placeholder="Search engraved keepsakes, marble mugs, bracelets, hampers..."
+            className="flex-1 px-4 py-2 text-xs text-brand-dark bg-transparent placeholder:text-brand-muted/70 focus:outline-none"
           />
-          <button 
-            type="submit" 
-            className="bg-rose-500 hover:bg-rose-600 text-white px-5 flex items-center justify-center transition-colors cursor-pointer shadow-xs"
+          <button
+            type="submit"
+            className="bg-brand-maroon hover:bg-brand-wine text-brand-cream px-5 flex items-center justify-center transition-colors cursor-pointer"
+            aria-label="Search gifts"
           >
-            <Search size={18} />
+            <Search size={16} />
           </button>
         </form>
 
         {/* Navigation Actions */}
-        <div className="flex items-center gap-3 lg:gap-6 text-sm">
+        <div className="flex items-center gap-3 lg:gap-5 text-sm shrink-0">
           {/* Account Info */}
           <div className="relative">
             <button
@@ -116,32 +131,32 @@ export const Header: React.FC = () => {
                   setPage('account');
                 }
               }}
-              className="hover:text-rose-600 text-gray-700 text-left transition-colors flex items-center gap-1.5 cursor-pointer py-1"
+              className="hover:text-brand-rose text-brand-dark text-left transition-colors flex items-center gap-1.5 cursor-pointer py-1 whitespace-nowrap shrink-0"
             >
-              <User size={20} className="text-rose-500" />
+              <User size={19} className="text-brand-maroon" />
               <div className="hidden sm:block text-xs">
-                <span className="text-[10px] text-gray-500 block -mb-0.5 leading-none">
-                  {currentUser.loggedIn ? `Hello, ${currentUser.name.split(' ')[0]}` : 'Sign In'}
+                <span className="text-[10px] text-brand-muted block -mb-0.5 leading-none">
+                  {currentUser.loggedIn ? `Welcome, ${currentUser.name.split(' ')[0]}` : 'Sign In'}
                 </span>
-                <span className="font-semibold flex items-center leading-tight text-gray-800">
-                  Account & Lists <ChevronDown size={11} className="ml-0.5 text-rose-500" />
+                <span className="font-semibold flex items-center leading-tight text-brand-maroon">
+                  Account & Lists <ChevronDown size={11} className="ml-0.5 text-brand-gold" />
                 </span>
               </div>
             </button>
 
             {/* Dropdown Menu */}
             {accountMenuOpen && currentUser.loggedIn && (
-              <div className="absolute right-0 mt-2 w-56 bg-white text-gray-800 rounded-xl shadow-xl py-2 border border-rose-100 z-50">
-                <div className="px-4 py-2 border-b border-gray-100">
-                  <p className="text-xs text-gray-400">Signed in as</p>
-                  <p className="text-sm font-semibold truncate text-rose-900">{currentUser.email}</p>
+              <div className="absolute right-0 mt-2 w-56 bg-brand-ivory text-brand-dark rounded-sm shadow-lg py-2 border border-brand-pink z-50">
+                <div className="px-4 py-2 border-b border-brand-pink/50">
+                  <p className="text-[10px] uppercase tracking-wider text-brand-muted">Signed in as</p>
+                  <p className="text-xs font-semibold truncate text-brand-maroon mt-0.5">{currentUser.email}</p>
                 </div>
                 <button
                   onClick={() => {
                     setAccountMenuOpen(false);
                     setPage('account');
                   }}
-                  className="w-full text-left px-4 py-2 text-xs hover:bg-rose-50 text-gray-700 hover:text-rose-600 flex items-center gap-2"
+                  className="w-full text-left px-4 py-2 text-xs hover:bg-brand-blush text-brand-dark hover:text-brand-maroon cursor-pointer"
                 >
                   My Profile & History
                 </button>
@@ -151,18 +166,18 @@ export const Header: React.FC = () => {
                     updateFilters({ categories: [] });
                     setPage('shop');
                   }}
-                  className="w-full text-left px-4 py-2 text-xs hover:bg-rose-50 text-gray-700 hover:text-rose-600 flex items-center gap-2"
+                  className="w-full text-left px-4 py-2 text-xs hover:bg-brand-blush text-brand-dark hover:text-brand-maroon cursor-pointer"
                 >
                   Shop Best Gifts
                 </button>
-                <div className="border-t border-gray-100 my-1"></div>
+                <div className="border-t border-brand-pink/50 my-1"></div>
                 <button
                   onClick={() => {
                     setAccountMenuOpen(false);
                     logout();
                     setPage('home');
                   }}
-                  className="w-full text-left px-4 py-2 text-xs text-red-600 hover:bg-red-50 font-medium flex items-center gap-2"
+                  className="w-full text-left px-4 py-2 text-xs text-brand-rose hover:bg-brand-blush font-semibold cursor-pointer"
                 >
                   Sign Out
                 </button>
@@ -183,16 +198,16 @@ export const Header: React.FC = () => {
                 setPage('account');
               }
             }}
-            className="hover:text-rose-600 text-gray-700 transition-colors relative p-1.5 flex flex-col items-center cursor-pointer"
+            className="hover:text-brand-rose text-brand-dark transition-colors relative p-1.5 flex flex-col items-center cursor-pointer whitespace-nowrap shrink-0"
             title="Wishlist"
           >
-            <Gift size={22} className={wishlistCount > 0 ? 'fill-rose-500 text-rose-500 animate-pulse' : 'text-gray-500'} />
+            <Gift size={20} className={wishlistCount > 0 ? 'fill-brand-rose text-brand-rose' : 'text-brand-maroon'} />
             {wishlistCount > 0 && (
-              <span className="absolute -top-1 -right-1 bg-rose-500 text-white text-[10px] font-bold rounded-full w-4 h-4 flex items-center justify-center border border-white">
+              <span className="absolute -top-0.5 -right-0.5 bg-brand-maroon text-brand-gold-light text-[10px] font-mono font-semibold rounded-sm min-w-4 h-4 px-1 flex items-center justify-center border border-brand-gold/50">
                 {wishlistCount}
               </span>
             )}
-            <span className="hidden lg:inline text-[10px] mt-0.5 text-gray-600">List</span>
+            <span className="hidden lg:inline text-[10px] mt-0.5 text-brand-muted font-medium">Wishlist</span>
           </button>
 
           {/* Add Product Button (n8n Webhook) */}
@@ -200,135 +215,88 @@ export const Header: React.FC = () => {
             type="button"
             onClick={() => setIsAddModalOpen(true)}
             id="header-add-product-button"
-            className="hidden sm:flex items-center gap-1.5 text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200/90 px-2.5 py-1.5 rounded-xl shadow-2xs transition-all cursor-pointer"
+            className="hidden sm:flex items-center gap-1.5 text-xs font-semibold text-brand-maroon bg-brand-gold-light/70 hover:bg-brand-gold-light border border-brand-gold/50 px-3 py-1.5 rounded-sm transition-colors cursor-pointer whitespace-nowrap shrink-0"
             title="Add New Product"
           >
-            <Plus size={14} className="text-rose-600" />
+            <Plus size={14} className="text-brand-maroon" />
             <span className="hidden md:inline">Add Product</span>
           </button>
 
           {/* Cart Icon */}
           <button
             onClick={() => setPage('cart')}
-            className="hover:text-rose-600 text-gray-700 transition-colors relative p-1.5 flex flex-col items-center cursor-pointer"
+            className="hover:text-brand-rose text-brand-dark transition-colors relative p-1.5 flex flex-col items-center cursor-pointer whitespace-nowrap shrink-0"
             title="Cart"
           >
             <div className="relative">
-              <ShoppingBag size={22} className="text-amber-600" />
+              <ShoppingBag size={20} className="text-brand-gold" />
               {cartCount > 0 && (
-                <span className="absolute -top-1.5 -right-2 bg-rose-500 text-white text-[10px] font-bold rounded-full min-w-5 h-5 px-1 flex items-center justify-center border border-white animate-bounce">
+                <span className="absolute -top-1.5 -right-2 bg-brand-maroon text-brand-cream text-[10px] font-mono font-semibold rounded-sm min-w-4 h-4 px-1 flex items-center justify-center border border-brand-gold/60">
                   {cartCount}
                 </span>
               )}
             </div>
-            <span className="hidden lg:inline text-[10px] mt-0.5 text-gray-600">Cart</span>
+            <span className="hidden lg:inline text-[10px] mt-0.5 text-brand-muted font-medium">Bag</span>
           </button>
 
           {/* Mobile Hamburger */}
-          <button 
-            className="md:hidden p-1 text-gray-700 hover:text-rose-600 cursor-pointer"
+          <button
+            className="md:hidden p-1 text-brand-maroon hover:text-brand-rose cursor-pointer"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+            aria-label="Toggle navigation menu"
           >
-            {mobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
+            {mobileMenuOpen ? <X size={22} /> : <Menu size={22} />}
           </button>
         </div>
       </div>
 
-      {/* Subnav Ribbon / Departments */}
-      <div className="bg-rose-50/70 border-t border-rose-100/80 text-xs text-gray-700 font-medium px-4 md:px-6 py-1.5 flex items-center overflow-x-auto gap-3 scrollbar-none shadow-2xs">
-        <button 
+      {/* Subnav Ribbon / Occasions & Departments */}
+      <div className="bg-brand-blush/75 border-t border-brand-pink/70 text-xs text-brand-dark font-medium px-4 md:px-6 py-1.5 flex items-center overflow-x-auto gap-2.5 scrollbar-none">
+        <button
           onClick={() => handleCategoryNavClick('All')}
-          className="flex items-center gap-1.5 font-bold hover:text-rose-700 cursor-pointer select-none py-1 shrink-0 bg-white border border-rose-200 px-3 rounded-lg text-rose-700 shadow-2xs"
+          className="flex items-center gap-1.5 font-semibold hover:bg-brand-maroon hover:text-brand-cream cursor-pointer select-none py-1 px-3 rounded-sm bg-brand-ivory border border-brand-pink text-brand-maroon transition-colors whitespace-nowrap shrink-0"
         >
-          <Menu size={14} /> Shop All
+          <Menu size={13} /> Shop All
         </button>
 
-        <div className="h-4 w-[1px] bg-rose-200 shrink-0"></div>
+        <div className="h-4 w-px bg-brand-pink shrink-0"></div>
 
-        {/* OCCASIONS FIRST */}
-        <span className="text-[10px] uppercase font-bold text-amber-700 tracking-widest shrink-0 flex items-center gap-1">
-          <Sparkles size={11} className="text-amber-500 animate-pulse" /> OCCASIONS:
+        <span className="text-[10px] uppercase font-semibold text-brand-gold tracking-[0.16em] shrink-0 whitespace-nowrap">
+          Occasions
         </span>
-        <button 
-          onClick={() => {
-            updateFilters({ occasions: ['Birthday'], categories: [], search: '' });
-            setSearchQuery('');
-            setPage('shop');
-          }}
-          className="hover:bg-white/80 hover:text-rose-600 text-rose-800 font-bold transition-colors cursor-pointer shrink-0 py-1 px-2.5 rounded-md flex items-center gap-1 bg-rose-100/70 border border-rose-200/70"
-        >
-          🎂 Birthday
-        </button>
-        <button 
-          onClick={() => {
-            updateFilters({ occasions: ['Friendship Day'], categories: [], search: '' });
-            setSearchQuery('');
-            setPage('shop');
-          }}
-          className="hover:bg-white/80 hover:text-rose-600 text-rose-800 font-bold transition-colors cursor-pointer shrink-0 py-1 px-2.5 rounded-md flex items-center gap-1 bg-rose-100/70 border border-rose-200/70"
-        >
-          🤝 Friendship Day
-        </button>
-        <button 
-          onClick={() => {
-            updateFilters({ occasions: ['Anniversary'], categories: [], search: '' });
-            setSearchQuery('');
-            setPage('shop');
-          }}
-          className="hover:bg-white/80 hover:text-rose-600 text-rose-800 font-bold transition-colors cursor-pointer shrink-0 py-1 px-2.5 rounded-md flex items-center gap-1 bg-rose-100/70 border border-rose-200/70"
-        >
-          💍 Anniversary
-        </button>
-        <button 
-          onClick={() => {
-            updateFilters({ occasions: ['Compliment Gifts'], categories: [], search: '' });
-            setSearchQuery('');
-            setPage('shop');
-          }}
-          className="hover:bg-white/80 hover:text-rose-600 text-rose-800 font-bold transition-colors cursor-pointer shrink-0 py-1 px-2.5 rounded-md flex items-center gap-1 bg-rose-100/70 border border-rose-200/70"
-        >
-          💌 Compliment Gifts
-        </button>
-        <button 
-          onClick={() => {
-            updateFilters({ occasions: ["Valentine's Day"], categories: [], search: '' });
-            setSearchQuery('');
-            setPage('shop');
-          }}
-          className="hover:bg-white/80 hover:text-rose-600 text-rose-800 font-bold transition-colors cursor-pointer shrink-0 py-1 px-2.5 rounded-md flex items-center gap-1 bg-rose-100/70 border border-rose-200/70"
-        >
-          💖 Valentine's
-        </button>
-        <button 
-          onClick={() => {
-            updateFilters({ occasions: ['Long Distance'], categories: [], search: '' });
-            setSearchQuery('');
-            setPage('shop');
-          }}
-          className="hover:bg-white/80 hover:text-rose-600 text-rose-800 font-bold transition-colors cursor-pointer shrink-0 py-1 px-2.5 rounded-md flex items-center gap-1 bg-rose-100/70 border border-rose-200/70"
-        >
-          ✈️ Long Distance
-        </button>
-        <button 
-          onClick={() => {
-            updateFilters({ categories: ['Teddy Bears'], occasions: [], search: '' });
-            setSearchQuery('');
-            setPage('shop');
-          }}
-          className="hover:bg-white/80 hover:text-rose-600 text-rose-800 font-bold transition-colors cursor-pointer shrink-0 py-1 px-2.5 rounded-md flex items-center gap-1 bg-rose-100/70 border border-rose-200/70"
-        >
-          🧸 Teddy Bears
-        </button>
 
-        <div className="h-4 w-[1px] bg-rose-200 shrink-0"></div>
+        {[
+          { label: 'Birthday', filter: { occasions: ['Birthday'], categories: [], search: '' } },
+          { label: 'Friendship Day', filter: { occasions: ['Friendship Day'], categories: [], search: '' } },
+          { label: 'Anniversary', filter: { occasions: ['Anniversary'], categories: [], search: '' } },
+          { label: 'Compliment Gifts', filter: { occasions: ['Compliment Gifts'], categories: [], search: '' } },
+          { label: "Valentine's", filter: { occasions: ["Valentine's Day"], categories: [], search: '' } },
+          { label: 'Long Distance', filter: { occasions: ['Long Distance'], categories: [], search: '' } },
+          { label: 'Teddy Bears', filter: { categories: ['Teddy Bears'], occasions: [], search: '' } },
+        ].map(nav => (
+          <button
+            key={nav.label}
+            onClick={() => {
+              updateFilters(nav.filter);
+              setSearchQuery('');
+              setPage('shop');
+            }}
+            className="hover:bg-brand-maroon hover:text-brand-cream hover:border-brand-maroon text-brand-maroon font-medium transition-colors cursor-pointer shrink-0 whitespace-nowrap py-1 px-2.5 rounded-sm bg-brand-ivory/80 border border-brand-pink/80"
+          >
+            {nav.label}
+          </button>
+        ))}
 
-        {/* CATEGORIES AFTER */}
-        <span className="text-[10px] uppercase font-bold text-gray-400 tracking-widest shrink-0">Types:</span>
+        <div className="h-4 w-px bg-brand-pink shrink-0"></div>
+
+        <span className="text-[10px] uppercase font-semibold text-brand-muted tracking-[0.16em] shrink-0 whitespace-nowrap">
+          Collections
+        </span>
         {CATEGORIES.map(cat => (
           <button
             key={cat}
             onClick={() => handleCategoryNavClick(cat)}
-            className="hover:text-rose-600 text-gray-600 cursor-pointer shrink-0 py-1 px-1.5 rounded"
+            className="hover:text-brand-maroon text-brand-muted cursor-pointer shrink-0 whitespace-nowrap py-1 px-1.5 transition-colors"
           >
             {cat}
           </button>
@@ -337,101 +305,111 @@ export const Header: React.FC = () => {
 
       {/* Mobile Menu Slide */}
       {mobileMenuOpen && (
-        <div className="md:hidden bg-white border-t border-rose-200 p-4 flex flex-col gap-4 animate-fadeIn shadow-xl">
+        <div className="md:hidden bg-brand-ivory border-t border-brand-pink p-4 flex flex-col gap-4 shadow-lg">
           {/* Mobile Search */}
-          <form onSubmit={handleSearchSubmit} className="flex bg-white rounded-xl overflow-hidden border-2 border-rose-200">
+          <form onSubmit={handleSearchSubmit} className="flex bg-brand-cream rounded-sm overflow-hidden border border-brand-pink">
             <input
               type="text"
               value={localSearch}
               onChange={(e) => setLocalSearch(e.target.value)}
               placeholder="Search meaningful gifts..."
-              className="flex-1 px-3 py-2 text-xs text-gray-800 focus:outline-none"
+              className="flex-1 px-3 py-2 text-xs text-brand-dark bg-transparent focus:outline-none"
             />
-            <button type="submit" className="bg-rose-500 hover:bg-rose-600 text-white px-4 flex items-center justify-center">
+            <button type="submit" className="bg-brand-maroon hover:bg-brand-wine text-brand-cream px-4 flex items-center justify-center">
               <Search size={14} />
             </button>
           </form>
 
           {/* Occasions & Departments Links */}
           <div className="flex flex-col gap-2">
-            <span className="text-[10px] text-amber-700 uppercase tracking-wider font-bold flex items-center gap-1">
-              <Sparkles size={11} /> Occasions & Collections
+            <span className="text-[10px] text-brand-gold uppercase tracking-[0.16em] font-semibold">
+              Occasions & Collections
             </span>
             <div className="grid grid-cols-2 gap-2 text-xs">
-              <button 
+              <button
                 onClick={() => {
                   updateFilters({ occasions: ['Birthday'], categories: [], search: '' });
                   setSearchQuery('');
                   setPage('shop');
                   setMobileMenuOpen(false);
-                }} 
-                className="text-left py-1 text-gray-800 hover:text-rose-600 flex items-center gap-1"
+                }}
+                className="text-left py-1.5 px-2 bg-brand-blush/50 border border-brand-pink/50 rounded-sm text-brand-maroon font-medium"
               >
-                🎂 Birthday Gifts
+                Birthday Gifts
               </button>
-              <button 
+              <button
                 onClick={() => {
                   updateFilters({ categories: ['Teddy Bears'], occasions: [], search: '' });
                   setSearchQuery('');
                   setPage('shop');
                   setMobileMenuOpen(false);
-                }} 
-                className="text-left py-1 text-pink-800 hover:text-rose-600 flex items-center gap-1 font-semibold"
+                }}
+                className="text-left py-1.5 px-2 bg-brand-blush/50 border border-brand-pink/50 rounded-sm text-brand-maroon font-medium"
               >
-                🧸 Teddy Bears
+                Teddy Bears
               </button>
-              <button 
+              <button
                 onClick={() => {
                   updateFilters({ occasions: ['Anniversary'], categories: [], search: '' });
                   setSearchQuery('');
                   setPage('shop');
                   setMobileMenuOpen(false);
-                }} 
-                className="text-left py-1 text-gray-800 hover:text-rose-600 flex items-center gap-1"
+                }}
+                className="text-left py-1.5 px-2 bg-brand-blush/50 border border-brand-pink/50 rounded-sm text-brand-maroon font-medium"
               >
-                💍 Anniversary
+                Anniversary
               </button>
-              <button 
+              <button
                 onClick={() => {
                   updateFilters({ occasions: ['Friendship Day'], categories: [], search: '' });
                   setSearchQuery('');
                   setPage('shop');
                   setMobileMenuOpen(false);
-                }} 
-                className="text-left py-1 text-gray-800 hover:text-rose-600 flex items-center gap-1"
+                }}
+                className="text-left py-1.5 px-2 bg-brand-blush/50 border border-brand-pink/50 rounded-sm text-brand-maroon font-medium"
               >
-                🤝 Friendship Day
+                Friendship Day
               </button>
             </div>
 
-            <span className="text-[10px] text-rose-500 uppercase tracking-wider font-bold mt-2">Departments</span>
-            <button onClick={() => handleCategoryNavClick('All')} className="text-left py-1 text-sm text-rose-700 font-bold">All Products</button>
+            <span className="text-[10px] text-brand-gold uppercase tracking-[0.16em] font-semibold mt-2">
+              Departments
+            </span>
+            <button onClick={() => handleCategoryNavClick('All')} className="text-left py-1 text-sm text-brand-maroon font-semibold">
+              All Products
+            </button>
             {CATEGORIES.map(cat => (
               <button
                 key={cat}
                 onClick={() => handleCategoryNavClick(cat)}
-                className="text-left py-1 text-xs text-gray-700 hover:text-rose-600"
+                className="text-left py-1 text-xs text-brand-muted hover:text-brand-maroon"
               >
                 {cat}
               </button>
             ))}
           </div>
 
-          <div className="border-t border-rose-100 pt-2 flex flex-col gap-2">
+          <div className="border-t border-brand-pink/60 pt-3 flex flex-col gap-2">
             <button
               onClick={() => { setIsAddModalOpen(true); setMobileMenuOpen(false); }}
-              className="text-left text-xs text-rose-600 font-bold flex items-center gap-1.5"
+              className="text-left text-xs text-brand-maroon font-semibold flex items-center gap-1.5"
             >
               <Plus size={14} /> Add Product
             </button>
             {currentUser.loggedIn ? (
               <>
-                <span className="text-xs text-gray-600">Logged in as: <strong className="text-gray-900">{currentUser.name}</strong></span>
-                <button onClick={() => { setPage('account'); setMobileMenuOpen(false); }} className="text-left text-xs text-rose-600 font-semibold">Go to Profile / Wishlist</button>
-                <button onClick={() => { logout(); setPage('home'); setMobileMenuOpen(false); }} className="text-left text-xs text-red-500 font-semibold">Sign Out</button>
+                <span className="text-xs text-brand-muted">Signed in as: <strong className="text-brand-maroon">{currentUser.name}</strong></span>
+                <button onClick={() => { setPage('account'); setMobileMenuOpen(false); }} className="text-left text-xs text-brand-maroon font-semibold">
+                  Profile & Wishlist
+                </button>
+                <button onClick={() => { logout(); setPage('home'); setMobileMenuOpen(false); }} className="text-left text-xs text-brand-rose font-semibold">
+                  Sign Out
+                </button>
               </>
             ) : (
-              <button onClick={() => { setPage('account'); setMobileMenuOpen(false); }} className="text-left text-xs font-bold text-rose-600">Sign In / Register</button>
+              <button onClick={() => { setPage('account'); setMobileMenuOpen(false); }} className="text-left text-xs font-semibold text-brand-maroon">
+                Sign In / Register
+              </button>
             )}
           </div>
         </div>
