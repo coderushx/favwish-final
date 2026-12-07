@@ -22,6 +22,14 @@ export interface Product {
   sizes?: string[];
   colors?: { name: string; hex: string }[];
   reviews?: Review[];
+  slotId?: string;
+}
+
+export interface CustomSlot {
+  slotId: string;
+  slotNumber: number;
+  label: string;
+  productId: string | null;
 }
 
 export interface Review {

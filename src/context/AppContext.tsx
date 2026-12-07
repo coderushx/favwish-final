@@ -1,45 +1,17 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { Product, CartItem, Address, Order, Page, SortOption, FilterOptions, Personalization } from '../types';
+import { Product, CartItem, Address, Order, Page, SortOption, FilterOptions, Personalization, CustomSlot } from '../types';
 import { MOCK_PRODUCTS } from '../data/products';
-import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, signOut, onAuthStateChanged, User as FirebaseUser, signInWithPopup, updateProfile } from 'firebase/auth';
-import { getFirestore, doc, getDoc, setDoc, collection, getDocs, query, where, addDoc } from 'firebase/firestore';
+import {
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
+  signOut,
+  onAuthStateChanged,
+  signInWithPopup,
+  updateProfile
+} from 'firebase/auth';
+import { doc, getDoc, setDoc, collection, getDocs } from 'firebase/firestore';
 import { auth, db, googleAuthProvider } from '../lib/firebase';
-
-enum OperationType {
-  CREATE = 'create',
-  UPDATE = 'update',
-  DELETE = 'delete',
-  LIST = 'list',
-  GET = 'get',
-  WRITE = 'write',
-}
-
-interface FirestoreErrorInfo {
-  error: string;
-  operationType: OperationType;
-  path: string | null;
-  authInfo: {
-    userId?: string | null;
-    email?: string | null;
-    emailVerified?: boolean | null;
-    isAnonymous?: boolean | null;
-  };
-}
-
-function handleFirestoreError(error: unknown, operationType: OperationType, path: string | null) {
-  const errInfo: FirestoreErrorInfo = {
-    error: error instanceof Error ? error.message : String(error),
-    authInfo: {
-      userId: auth.currentUser?.uid,
-      email: auth.currentUser?.email,
-      emailVerified: auth.currentUser?.emailVerified,
-      isAnonymous: auth.currentUser?.isAnonymous,
-    },
-    operationType,
-    path
-  };
-  console.warn('Firestore Operation Notice: ', JSON.stringify(errInfo));
-}
+import { safeJsonParse, sanitizeImageUrl, sanitizeText } from '../lib/sanitize';
 
 interface AppContextType {
   products: Product[];
@@ -55,15 +27,13 @@ interface AppContextType {
   orders: Order[];
   currentUser: { name: string; email: string; loggedIn: boolean; uid?: string; phone?: string };
   promoApplied: { code: string; discountPercentage: number } | null;
-  
-  // Navigation & UI Actions
+
   setPage: (page: Page) => void;
   viewProduct: (productId: string) => void;
   setSearchQuery: (query: string) => void;
   setViewMode: (mode: 'grid' | 'list') => void;
   setActiveSort: (sort: SortOption) => void;
 
-  // Cart Actions
   addToCart: (product: Product, quantity: number, personalization: Personalization) => void;
   updateCartQuantity: (itemId: string, quantity: number) => void;
   removeFromCart: (itemId: string) => void;
@@ -72,23 +42,18 @@ interface AppContextType {
   applyPromo: (code: string) => { success: boolean; message: string };
   removePromo: () => void;
 
-  // Wishlist Actions
   toggleWishlist: (product: Product) => void;
   isInWishlist: (productId: string) => boolean;
 
-  // Filter Actions
   updateFilters: (updates: Partial<FilterOptions>) => void;
   resetFilters: () => void;
 
-  // Address Actions
   addAddress: (address: Omit<Address, 'id'>) => void;
   updateAddress: (address: Address) => void;
   deleteAddress: (id: string) => void;
 
-  // Order Actions
   placeOrder: (address: Address, paymentMethod: string) => Promise<Order>;
 
-  // Auth Actions
   login: (email: string, password: string) => Promise<void>;
   signup: (email: string, password: string, name: string) => Promise<void>;
   loginWithGoogle: () => Promise<void>;
@@ -97,6 +62,10 @@ interface AppContextType {
   updateUserProfile: (name: string, phone?: string) => Promise<void>;
   updateProductImages: (productId: string, newImages: string[]) => void;
   addProduct: (newProduct: Product) => void;
+  customSlots: CustomSlot[];
+  assignProductToSlot: (slotId: string, product: Product) => void;
+  clearCustomSlot: (slotId: string) => void;
+  addExtraCustomSlot: () => void;
 }
 
 const defaultFilters: FilterOptions = {
@@ -155,86 +124,230 @@ const defaultOrders: Order[] = [
   }
 ];
 
+const defaultCustomSlots: CustomSlot[] = Array.from({ length: 6 }, (_, i) => ({
+  slotId: `slot-${i + 1}`,
+  slotNumber: i + 1,
+  label: `Custom Slot ${String(i + 1).padStart(2, '0')}`,
+  productId: null,
+}));
+
+const isArrayGuard = <T,>(v: unknown): v is T[] => Array.isArray(v);
+const isObjectGuard = (v: unknown): v is Record<string, string[]> =>
+  typeof v === 'object' && v !== null && !Array.isArray(v);
+
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  // Global States
   const [products, setProducts] = useState<Product[]>(() => {
-    const saved = localStorage.getItem('fc_custom_products');
-    if (saved) {
-      try {
-        const overrides: Record<string, string[]> = JSON.parse(saved);
-        return MOCK_PRODUCTS.map(p => {
-          if (overrides[p.id] && overrides[p.id].length > 0) {
-            const validCustom = overrides[p.id].filter(img => !img.includes('placehold.co'));
-            if (validCustom.length > 0) {
-              return {
-                ...p,
-                image: validCustom[0],
-                images: validCustom
-              };
-            }
-          }
-          return p;
-        });
-      } catch {
-        return MOCK_PRODUCTS;
+    const overrides = safeJsonParse<Record<string, string[]>>(
+      localStorage.getItem('fc_custom_products'),
+      {},
+      isObjectGuard
+    );
+    const userAdded = safeJsonParse<Product[]>(
+      localStorage.getItem('fc_user_added_products'),
+      [],
+      isArrayGuard<Product>
+    ).filter((p) => p && typeof p.id === 'string' && typeof p.name === 'string');
+
+    const baseIds = new Set(MOCK_PRODUCTS.map((p) => p.id));
+    const uniqueAdded = userAdded
+      .filter((p) => !baseIds.has(p.id))
+      .map((p) => {
+        const safeImg = sanitizeImageUrl(p.image) || '/curated_gift_package.jpg';
+        const safeGallery = (Array.isArray(p.images) ? p.images : [safeImg])
+          .map((u) => sanitizeImageUrl(u))
+          .filter((u): u is string => Boolean(u));
+        return {
+          ...p,
+          image: safeImg,
+          images: safeGallery.length > 0 ? safeGallery : [safeImg]
+        };
+      });
+
+    const merged = [...uniqueAdded, ...MOCK_PRODUCTS];
+    return merged.map((p) => {
+      const customList = overrides[p.id];
+      if (Array.isArray(customList) && customList.length > 0) {
+        const validCustom = customList
+          .map((img) => sanitizeImageUrl(img))
+          .filter((img): img is string => Boolean(img) && !img.includes('placehold.co'));
+        if (validCustom.length > 0) {
+          return {
+            ...p,
+            image: validCustom[0],
+            images: validCustom
+          };
+        }
       }
-    }
-    return MOCK_PRODUCTS;
+      return p;
+    });
   });
 
   const updateProductImages = (productId: string, newImages: string[]) => {
-    if (!newImages || newImages.length === 0) return;
+    const safeList = (newImages || [])
+      .map((img) => sanitizeImageUrl(img))
+      .filter((img): img is string => Boolean(img));
+    if (safeList.length === 0) return;
+
     setProducts(prev =>
-      prev.map(p => {
-        if (p.id === productId) {
-          return {
-            ...p,
-            image: newImages[0],
-            images: newImages
-          };
-        }
-        return p;
-      })
+      prev.map(p => (p.id === productId ? { ...p, image: safeList[0], images: safeList } : p))
     );
 
     try {
-      const saved = localStorage.getItem('fc_custom_products');
-      const overrides: Record<string, string[]> = saved ? JSON.parse(saved) : {};
-      overrides[productId] = newImages;
+      const overrides = safeJsonParse<Record<string, string[]>>(
+        localStorage.getItem('fc_custom_products'),
+        {},
+        isObjectGuard
+      );
+      overrides[productId] = safeList;
       localStorage.setItem('fc_custom_products', JSON.stringify(overrides));
     } catch (e) {
-      console.warn("Could not save custom images to localStorage:", e);
+      console.warn('Could not save custom images:', e);
     }
   };
 
   const addProduct = (newProduct: Product) => {
+    const safeImg = sanitizeImageUrl(newProduct.image) || '/curated_gift_package.jpg';
+    const safeImgs = (Array.isArray(newProduct.images) ? newProduct.images : [safeImg])
+      .map((u) => sanitizeImageUrl(u))
+      .filter((u): u is string => Boolean(u));
+
+    const cleanProduct: Product = {
+      ...newProduct,
+      id: sanitizeText(newProduct.id, 64),
+      name: sanitizeText(newProduct.name, 160),
+      description: sanitizeText(newProduct.description, 1200),
+      image: safeImgs[0] || safeImg,
+      images: safeImgs.length > 0 ? safeImgs : [safeImg]
+    };
+
     setProducts(prev => {
-      const exists = prev.some(p => p.id === newProduct.id);
+      const exists = prev.some(p => p.id === cleanProduct.id);
       if (exists) {
-        return prev.map(p => p.id === newProduct.id ? newProduct : p);
+        return prev.map(p => (p.id === cleanProduct.id ? cleanProduct : p));
       }
-      return [newProduct, ...prev];
+      return [cleanProduct, ...prev];
     });
 
     try {
-      const savedAdded = localStorage.getItem('fc_user_added_products');
-      const list: Product[] = savedAdded ? JSON.parse(savedAdded) : [];
-      const updated = [newProduct, ...list.filter(p => p.id !== newProduct.id)];
+      const list = safeJsonParse<Product[]>(
+        localStorage.getItem('fc_user_added_products'),
+        [],
+        isArrayGuard<Product>
+      );
+      const updated = [cleanProduct, ...list.filter(p => p.id !== cleanProduct.id)].slice(0, 50);
       localStorage.setItem('fc_user_added_products', JSON.stringify(updated));
     } catch (e) {
-      console.warn("Could not persist added product:", e);
+      console.warn('Could not persist added product:', e);
     }
   };
-  const [cart, setCart] = useState<CartItem[]>(() => {
-    const saved = localStorage.getItem('fc_cart');
-    return saved ? JSON.parse(saved) : [];
+
+  const [customSlots, setCustomSlots] = useState<CustomSlot[]>(() => {
+    const parsed = safeJsonParse<CustomSlot[]>(
+      localStorage.getItem('fc_custom_slots'),
+      defaultCustomSlots,
+      isArrayGuard<CustomSlot>
+    ).filter(
+      (s) =>
+        s &&
+        typeof s.slotId === 'string' &&
+        typeof s.slotNumber === 'number' &&
+        typeof s.label === 'string'
+    );
+    return parsed.length > 0 ? parsed : defaultCustomSlots;
   });
-  const [wishlist, setWishlist] = useState<Product[]>(() => {
-    const saved = localStorage.getItem('fc_wishlist');
-    return saved ? JSON.parse(saved) : [];
-  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('fc_custom_slots', JSON.stringify(customSlots));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [customSlots]);
+
+  const assignProductToSlot = (slotId: string, product: Product) => {
+    const safeSlotId = sanitizeText(slotId, 32);
+    if (!safeSlotId) return;
+
+    const productWithSlot: Product = {
+      ...product,
+      slotId: safeSlotId,
+    };
+
+    addProduct(productWithSlot);
+
+    setCustomSlots(prev => {
+      const exists = prev.some(s => s.slotId === safeSlotId);
+      if (exists) {
+        return prev.map(s =>
+          s.slotId === safeSlotId ? { ...s, productId: productWithSlot.id } : s
+        );
+      }
+      const nextNum = prev.length + 1;
+      return [
+        ...prev,
+        {
+          slotId: safeSlotId,
+          slotNumber: nextNum,
+          label: `Custom Slot ${String(nextNum).padStart(2, '0')}`,
+          productId: productWithSlot.id,
+        },
+      ];
+    });
+  };
+
+  const clearCustomSlot = (slotId: string) => {
+    const targetSlot = customSlots.find(s => s.slotId === slotId);
+    const removedProdId = targetSlot?.productId;
+
+    setCustomSlots(prev =>
+      prev.map(s => (s.slotId === slotId ? { ...s, productId: null } : s))
+    );
+
+    if (removedProdId && removedProdId.startsWith('product-')) {
+      const isBaseProduct = MOCK_PRODUCTS.some(p => p.id === removedProdId);
+      if (!isBaseProduct) {
+        setProducts(prev => prev.filter(p => p.id !== removedProdId));
+        try {
+          const list = safeJsonParse<Product[]>(
+            localStorage.getItem('fc_user_added_products'),
+            [],
+            isArrayGuard<Product>
+          );
+          localStorage.setItem(
+            'fc_user_added_products',
+            JSON.stringify(list.filter(p => p.id !== removedProdId))
+          );
+        } catch {
+          // Ignore storage error
+        }
+      }
+    }
+  };
+
+  const addExtraCustomSlot = () => {
+    setCustomSlots(prev => {
+      if (prev.length >= 24) return prev;
+      const nextNum = prev.reduce((max, s) => Math.max(max, s.slotNumber), 0) + 1;
+      return [
+        ...prev,
+        {
+          slotId: `slot-${nextNum}`,
+          slotNumber: nextNum,
+          label: `Custom Slot ${String(nextNum).padStart(2, '0')}`,
+          productId: null,
+        },
+      ];
+    });
+  };
+
+  const [cart, setCart] = useState<CartItem[]>(() =>
+    safeJsonParse<CartItem[]>(localStorage.getItem('fc_cart'), [], isArrayGuard<CartItem>)
+  );
+  const [wishlist, setWishlist] = useState<Product[]>(() =>
+    safeJsonParse<Product[]>(localStorage.getItem('fc_wishlist'), [], isArrayGuard<Product>)
+  );
   const [page, setPageState] = useState<Page>('home');
   const [selectedProductId, setSelectedProductId] = useState<string | null>(null);
   const [searchQuery, setSearchQueryState] = useState('');
@@ -243,15 +356,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
   const [promoApplied, setPromoApplied] = useState<{ code: string; discountPercentage: number } | null>(null);
 
-  // User States
-  const [addresses, setAddresses] = useState<Address[]>(() => {
-    const saved = localStorage.getItem('fc_addresses');
-    return saved ? JSON.parse(saved) : defaultAddresses;
-  });
-  const [orders, setOrders] = useState<Order[]>(() => {
-    const saved = localStorage.getItem('fc_orders');
-    return saved ? JSON.parse(saved) : defaultOrders;
-  });
+  const [addresses, setAddresses] = useState<Address[]>(() =>
+    safeJsonParse<Address[]>(localStorage.getItem('fc_addresses'), defaultAddresses, isArrayGuard<Address>)
+  );
+  const [orders, setOrders] = useState<Order[]>(() =>
+    safeJsonParse<Order[]>(localStorage.getItem('fc_orders'), defaultOrders, isArrayGuard<Order>)
+  );
+
   const [currentUser, setCurrentUser] = useState<{ name: string; email: string; loggedIn: boolean; uid?: string; phone?: string }>(() => {
     const isDemo = localStorage.getItem('fc_demo_user') === 'true';
     if (isDemo) {
@@ -265,43 +376,53 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return { name: '', email: '', loggedIn: false };
   });
 
-  // Sync state to local storage
   useEffect(() => {
-    localStorage.setItem('fc_cart', JSON.stringify(cart));
+    try {
+      localStorage.setItem('fc_cart', JSON.stringify(cart));
+    } catch {
+      // Ignore storage quota errors
+    }
   }, [cart]);
 
   useEffect(() => {
-    localStorage.setItem('fc_wishlist', JSON.stringify(wishlist));
+    try {
+      localStorage.setItem('fc_wishlist', JSON.stringify(wishlist));
+    } catch {
+      // Ignore storage quota errors
+    }
   }, [wishlist]);
 
   useEffect(() => {
-    localStorage.setItem('fc_addresses', JSON.stringify(addresses));
+    try {
+      localStorage.setItem('fc_addresses', JSON.stringify(addresses));
+    } catch {
+      // Ignore storage quota errors
+    }
   }, [addresses]);
 
   useEffect(() => {
-    localStorage.setItem('fc_orders', JSON.stringify(orders));
+    try {
+      localStorage.setItem('fc_orders', JSON.stringify(orders));
+    } catch {
+      // Ignore storage quota errors
+    }
   }, [orders]);
 
-  // Auth state observer
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
       if (user) {
-        // User logged in via Firebase Auth
         localStorage.removeItem('fc_demo_user');
-        
         let customName = user.displayName;
         let customPhone = user.phoneNumber;
 
-        // Set loggedIn state IMMEDIATELY so the user is signed in with 0 delay!
         setCurrentUser({
-          name: customName || user.email?.split('@')[0] || 'Valued Lover',
+          name: customName || user.email?.split('@')[0] || 'Valued Patron',
           email: user.email || (customPhone ? `phone:${customPhone}` : ''),
           loggedIn: true,
           uid: user.uid,
           phone: customPhone || ''
         });
 
-        // Fetch additional profile data and orders in background asynchronously without blocking login
         (async () => {
           try {
             const userDocPromise = getDoc(doc(db, 'users', user.uid));
@@ -319,7 +440,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
               }));
             }
           } catch (e) {
-            console.warn("Could not fetch user profile doc from Firestore:", e);
+            console.warn('Could not fetch user profile doc:', e);
           }
 
           try {
@@ -330,19 +451,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
             const fetchedOrders: Order[] = [];
             if (querySnapshot && querySnapshot.forEach) {
-              querySnapshot.forEach((doc: any) => {
-                fetchedOrders.push(doc.data() as Order);
+              querySnapshot.forEach((d: any) => {
+                fetchedOrders.push(d.data() as Order);
               });
             }
             if (fetchedOrders.length > 0) {
               setOrders(fetchedOrders);
             }
           } catch (error) {
-            console.warn("Failed to fetch user orders from Firestore. Using local storage.", error);
+            console.warn('Failed to fetch user orders. Using local storage.', error);
           }
         })();
       } else {
-        // User logged out of Firebase Auth
         const isDemo = localStorage.getItem('fc_demo_user') === 'true';
         if (isDemo) {
           setCurrentUser({
@@ -363,7 +483,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => unsubscribe();
   }, []);
 
-  // Page Routing (Scroll to top on transition)
   const setPage = (newPage: Page) => {
     setPageState(newPage);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -374,34 +493,46 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setPage('product');
   };
 
-  const setSearchQuery = (query: string) => {
-    setSearchQueryState(query);
-    setFilters(prev => ({ ...prev, search: query }));
+  const setSearchQuery = (q: string) => {
+    const clean = sanitizeText(q, 120);
+    setSearchQueryState(clean);
+    setFilters(prev => ({ ...prev, search: clean }));
   };
 
-  // Cart Management
   const addToCart = (product: Product, quantity: number, personalization: Personalization) => {
+    const safeQty = Math.max(1, Math.min(99, Math.floor(quantity || 1)));
+    const safeEngraving = personalization.engravingText
+      ? sanitizeText(personalization.engravingText, 40)
+      : undefined;
+
     setCart(prevCart => {
-      // Create a unique key for the item based on ID and customization options
-      const colorPart = personalization.selectedColor ? personalization.selectedColor : '';
-      const sizePart = personalization.selectedSize ? personalization.selectedSize : '';
-      const textPart = personalization.engravingText ? personalization.engravingText : '';
+      const colorPart = personalization.selectedColor || '';
+      const sizePart = personalization.selectedSize || '';
+      const textPart = safeEngraving || '';
       const itemId = `${product.id}-${colorPart}-${sizePart}-${textPart}`;
 
       const existingIndex = prevCart.findIndex(item => item.id === itemId);
-
       if (existingIndex > -1) {
         const newCart = [...prevCart];
-        newCart[existingIndex].quantity += quantity;
+        newCart[existingIndex] = {
+          ...newCart[existingIndex],
+          quantity: Math.min(99, newCart[existingIndex].quantity + safeQty)
+        };
         return newCart;
-      } else {
-        return [...prevCart, {
+      }
+
+      return [
+        ...prevCart,
+        {
           id: itemId,
           product,
-          quantity,
-          personalization
-        }];
-      }
+          quantity: safeQty,
+          personalization: {
+            ...personalization,
+            ...(safeEngraving !== undefined ? { engravingText: safeEngraving } : {})
+          }
+        }
+      ];
     });
   };
 
@@ -410,7 +541,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       removeFromCart(itemId);
       return;
     }
-    setCart(prev => prev.map(item => item.id === itemId ? { ...item, quantity } : item));
+    const safeQty = Math.min(99, Math.floor(quantity));
+    setCart(prev => prev.map(item => (item.id === itemId ? { ...item, quantity: safeQty } : item)));
   };
 
   const removeFromCart = (itemId: string) => {
@@ -427,39 +559,34 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const applyPromo = (code: string) => {
-    const formatted = code.toUpperCase().trim();
-    if (formatted === 'COUPLE20') {
-      setPromoApplied({ code: 'COUPLE20', discountPercentage: 20 });
-      return { success: true, message: 'COUPLE20 code applied! Enjoy 20% off your entire order.' };
+    const formatted = sanitizeText(code, 32).toUpperCase();
+    if (formatted === 'COUPLE20' || formatted === 'GIFT20') {
+      setPromoApplied({ code: formatted, discountPercentage: 20 });
+      return { success: true, message: `${formatted} applied! Enjoy 20% off your order.` };
     }
     if (formatted === 'FIRSTKISS') {
       setPromoApplied({ code: 'FIRSTKISS', discountPercentage: 15 });
-      return { success: true, message: 'FIRSTKISS code applied! Enjoy 15% off.' };
+      return { success: true, message: 'FIRSTKISS applied! Enjoy 15% off.' };
     }
-    return { success: false, message: 'Invalid coupon code. Try COUPLE20 or FIRSTKISS.' };
+    return { success: false, message: 'Invalid coupon code. Try GIFT20, COUPLE20, or FIRSTKISS.' };
   };
 
   const removePromo = () => {
     setPromoApplied(null);
   };
 
-  // Wishlist Management
   const toggleWishlist = (product: Product) => {
     setWishlist(prev => {
       const exists = prev.some(item => item.id === product.id);
       if (exists) {
         return prev.filter(item => item.id !== product.id);
-      } else {
-        return [...prev, product];
       }
+      return [...prev, product];
     });
   };
 
-  const isInWishlist = (productId: string) => {
-    return wishlist.some(item => item.id === productId);
-  };
+  const isInWishlist = (productId: string) => wishlist.some(item => item.id === productId);
 
-  // Filters Management
   const updateFilters = (updates: Partial<FilterOptions>) => {
     setFilters(prev => ({ ...prev, ...updates }));
   };
@@ -469,11 +596,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setSearchQueryState('');
   };
 
-  // Addresses Management
   const addAddress = (addr: Omit<Address, 'id'>) => {
     const id = `addr-${Date.now()}`;
-    const newAddress: Address = { ...addr, id };
-    
+    const newAddress: Address = {
+      id,
+      name: sanitizeText(addr.name, 100),
+      street: sanitizeText(addr.street, 200),
+      city: sanitizeText(addr.city, 80),
+      state: sanitizeText(addr.state, 60),
+      zipCode: sanitizeText(addr.zipCode, 20),
+      phone: sanitizeText(addr.phone, 30),
+      isDefault: Boolean(addr.isDefault)
+    };
+
     setAddresses(prev => {
       if (newAddress.isDefault) {
         return prev.map(a => ({ ...a, isDefault: false })).concat(newAddress);
@@ -484,9 +619,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const updateAddress = (updated: Address) => {
     setAddresses(prev => {
-      let current = prev.map(a => a.id === updated.id ? updated : a);
+      let current = prev.map(a => (a.id === updated.id ? updated : a));
       if (updated.isDefault) {
-        current = current.map(a => a.id === updated.id ? a : { ...a, isDefault: false });
+        current = current.map(a => (a.id === updated.id ? a : { ...a, isDefault: false }));
       }
       return current;
     });
@@ -495,15 +630,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const deleteAddress = (id: string) => {
     setAddresses(prev => {
       const filtered = prev.filter(a => a.id !== id);
-      // If deleted default, set another as default
       if (filtered.length > 0 && !filtered.some(a => a.isDefault)) {
-        filtered[0].isDefault = true;
+        filtered[0] = { ...filtered[0], isDefault: true };
       }
       return filtered;
     });
   };
 
-  // Order Placement
   const placeOrder = async (address: Address, paymentMethod: string) => {
     const subtotal = cart.reduce((acc, item) => acc + item.product.price * item.quantity, 0);
     const discount = promoApplied ? (subtotal * promoApplied.discountPercentage) / 100 : 0;
@@ -541,10 +674,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       trackingNumber: `TRK-${Math.floor(100000000 + Math.random() * 900000000)}`
     };
 
-    // Save to Firestore if user is logged in
     if (currentUser.uid && currentUser.uid !== 'demo-user-id') {
       setDoc(doc(db, 'users', currentUser.uid, 'orders', newOrder.id), newOrder)
-        .catch(error => console.warn("Could not sync order to Firestore:", error));
+        .catch(error => console.warn('Could not sync order to Firestore:', error));
     }
 
     setOrders(prev => [newOrder, ...prev]);
@@ -552,7 +684,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return newOrder;
   };
 
-  // Auth Operations
   const login = async (email: string, password: string) => {
     localStorage.removeItem('fc_demo_user');
     const cleanEmail = email.trim().toLowerCase();
@@ -562,10 +693,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const signup = async (email: string, password: string, name: string) => {
     localStorage.removeItem('fc_demo_user');
     const cleanEmail = email.trim().toLowerCase();
-    const displayName = (name || cleanEmail.split('@')[0] || 'Valued Lover').trim();
+    const displayName = sanitizeText(name || cleanEmail.split('@')[0] || 'Valued Patron', 100);
     const userCredential = await createUserWithEmailAndPassword(auth, cleanEmail, password);
     if (userCredential.user) {
-      // Fire and forget background tasks so sign up completes instantly
       updateProfile(userCredential.user, { displayName }).catch(e => console.warn(e));
       setDoc(doc(db, 'users', userCredential.user.uid), {
         name: displayName,
@@ -580,7 +710,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const userCredential = await signInWithPopup(auth, googleAuthProvider);
     if (userCredential.user) {
       setDoc(doc(db, 'users', userCredential.user.uid), {
-        name: userCredential.user.displayName || 'Valued Lover',
+        name: userCredential.user.displayName || 'Valued Patron',
         email: userCredential.user.email || ''
       }, { merge: true }).catch(e => console.warn(e));
     }
@@ -594,8 +724,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       loggedIn: true,
       uid: 'demo-user-id'
     });
-    setOrders(prev => prev.length > 0 ? prev : defaultOrders);
-    setAddresses(prev => prev.length > 0 ? prev : defaultAddresses);
+    setOrders(prev => (prev.length > 0 ? prev : defaultOrders));
+    setAddresses(prev => (prev.length > 0 ? prev : defaultAddresses));
   };
 
   const logout = async () => {
@@ -603,7 +733,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     try {
       await signOut(auth);
     } catch (err) {
-      console.warn("Sign Out notice:", err);
+      console.warn('Sign Out notice:', err);
     }
     setCurrentUser({
       name: '',
@@ -613,25 +743,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const updateUserProfile = async (newName: string, newPhone?: string) => {
+    const cleanName = sanitizeText(newName, 100);
+    const cleanPhone = newPhone ? sanitizeText(newPhone, 30) : undefined;
+    if (!cleanName) return;
+
     setCurrentUser(prev => ({
       ...prev,
-      name: newName,
-      ...(newPhone ? { phone: newPhone } : {})
+      name: cleanName,
+      ...(cleanPhone ? { phone: cleanPhone } : {})
     }));
 
     if (auth.currentUser) {
       try {
-        await updateProfile(auth.currentUser, { displayName: newName });
+        await updateProfile(auth.currentUser, { displayName: cleanName });
       } catch (e) {
-        console.warn("Could not update auth profile display name:", e);
+        console.warn('Could not update auth profile:', e);
       }
       try {
         await setDoc(doc(db, 'users', auth.currentUser.uid), {
-          name: newName,
-          ...(newPhone ? { phone: newPhone } : {})
+          name: cleanName,
+          ...(cleanPhone ? { phone: cleanPhone } : {})
         }, { merge: true });
       } catch (e) {
-        console.warn("Could not update firestore user profile doc:", e);
+        console.warn('Could not update firestore profile:', e);
       }
     }
   };
@@ -652,13 +786,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         orders,
         currentUser,
         promoApplied,
-        
+
         setPage,
         viewProduct,
         setSearchQuery,
         setViewMode,
         setActiveSort,
-        
+
         addToCart,
         updateCartQuantity,
         removeFromCart,
@@ -666,19 +800,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         clearOrders,
         applyPromo,
         removePromo,
-        
+
         toggleWishlist,
         isInWishlist,
-        
+
         updateFilters,
         resetFilters,
-        
+
         addAddress,
         updateAddress,
         deleteAddress,
-        
+
         placeOrder,
-        
+
         login,
         signup,
         loginWithGoogle,
@@ -686,7 +820,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         logout,
         updateUserProfile,
         updateProductImages,
-        addProduct
+        addProduct,
+        customSlots,
+        assignProductToSlot,
+        clearCustomSlot,
+        addExtraCustomSlot
       }}
     >
       {children}

@@ -1,9 +1,12 @@
 import React, { useState } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
 import { useApp } from '../context/AppContext';
 import { Trash2, Gift, MapPin, Crown, Key, UserCheck, Clock, ShieldCheck, Mail, User, ShieldAlert, Eye, EyeOff } from 'lucide-react';
 import { Product } from '../types';
 import { auth } from '../lib/firebase';
 import { sendPasswordResetEmail } from 'firebase/auth';
+import { ROYAL_EASE, ROYAL_SPRING, fadeUpVariants, staggerGridVariants } from '../lib/motion';
+import { sanitizeImageUrl, sanitizeText } from '../lib/sanitize';
 
 export const AccountPages: React.FC = () => {
   const {
@@ -57,16 +60,18 @@ export const AccountPages: React.FC = () => {
     e.preventDefault();
     setAuthError(null);
     setAuthLoading(true);
-    const cleanEmail = email.trim().toLowerCase();
+    const cleanEmail = sanitizeText(email, 160).toLowerCase();
     const cleanPassword = password;
+    const cleanName = sanitizeText(name, 80);
     try {
       if (authMode === 'login') {
         await login(cleanEmail, cleanPassword);
       } else if (authMode === 'signup') {
         try {
-          await signup(cleanEmail, cleanPassword, name.trim() || cleanEmail.split('@')[0] || 'Valued Patron');
-        } catch (signupErr: any) {
-          if (signupErr.code === 'auth/email-already-in-use') {
+          await signup(cleanEmail, cleanPassword, cleanName || cleanEmail.split('@')[0] || 'Valued Patron');
+        } catch (signupErr: unknown) {
+          const code = (signupErr as { code?: string })?.code;
+          if (code === 'auth/email-already-in-use') {
             try {
               await login(cleanEmail, cleanPassword);
               setPage('home');
@@ -81,10 +86,11 @@ export const AccountPages: React.FC = () => {
         }
       }
       setPage('home');
-    } catch (error: any) {
-      console.warn('Auth response:', error.code || error.message);
+    } catch (error: unknown) {
+      const errObj = error as { code?: string; message?: string };
+      console.warn('Auth response:', errObj.code || errObj.message);
       let message = 'Authentication failed. Please check your credentials and try again.';
-      switch (error.code) {
+      switch (errObj.code) {
         case 'auth/invalid-api-key':
         case 'auth/api-key-not-valid':
           message = 'Firebase API Key is currently unconfigured. Use "Log In as Demo User" below for instant access.';
@@ -123,7 +129,7 @@ export const AccountPages: React.FC = () => {
           message = 'The sign-in popup was blocked by your browser. Please allow popups or use Email/Password sign-in.';
           break;
         default:
-          message = error.message || message;
+          message = errObj.message || message;
       }
       setAuthError(message);
     } finally {
@@ -132,7 +138,7 @@ export const AccountPages: React.FC = () => {
   };
 
   const handleForgotPassword = async () => {
-    const cleanEmail = email.trim().toLowerCase();
+    const cleanEmail = sanitizeText(email, 160).toLowerCase();
     if (!cleanEmail || !cleanEmail.includes('@')) {
       setAuthError('Please enter your email address above to receive a password reset link.');
       return;
@@ -144,9 +150,10 @@ export const AccountPages: React.FC = () => {
     try {
       await sendPasswordResetEmail(auth, cleanEmail);
       setResetSent(true);
-    } catch (err: any) {
-      console.warn('Password reset error:', err.code || err.message);
-      setAuthError('Failed to send password reset link: ' + (err.message || 'Please check email address.'));
+    } catch (err: unknown) {
+      const errObj = err as { code?: string; message?: string };
+      console.warn('Password reset error:', errObj.code || errObj.message);
+      setAuthError('Failed to send password reset link: ' + (errObj.message || 'Please check email address.'));
     } finally {
       setSendingReset(false);
     }
@@ -154,10 +161,12 @@ export const AccountPages: React.FC = () => {
 
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editName.trim()) return;
+    const safeName = sanitizeText(editName, 80);
+    const safePhone = sanitizeText(editPhone, 30);
+    if (!safeName) return;
     setProfileSaving(true);
     try {
-      await updateUserProfile(editName.trim(), editPhone.trim());
+      await updateUserProfile(safeName, safePhone);
       setProfileSaved(true);
       setEditingProfile(false);
       setTimeout(() => setProfileSaved(false), 3000);
@@ -170,15 +179,22 @@ export const AccountPages: React.FC = () => {
 
   const handleCreateAddress = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!fullName || !streetAddress || !city || !state || !zipCode || !addressPhone) return;
+    const safeName = sanitizeText(fullName, 100);
+    const safeStreet = sanitizeText(streetAddress, 200);
+    const safeCity = sanitizeText(city, 80);
+    const safeState = sanitizeText(state, 80);
+    const safeZip = sanitizeText(zipCode, 20);
+    const safePhone = sanitizeText(addressPhone, 30);
+
+    if (!safeName || !safeStreet || !safeCity || !safeState || !safeZip || !safePhone) return;
 
     addAddress({
-      name: fullName,
-      street: streetAddress,
-      city,
-      state,
-      zipCode,
-      phone: addressPhone,
+      name: safeName,
+      street: safeStreet,
+      city: safeCity,
+      state: safeState,
+      zipCode: safeZip,
+      phone: safePhone,
       isDefault: addresses.length === 0
     });
 
@@ -199,7 +215,13 @@ export const AccountPages: React.FC = () => {
 
   if (!currentUser.loggedIn) {
     return (
-      <div className="max-w-md mx-auto px-4 py-16 font-sans" id="auth-forms">
+      <motion.div
+        variants={fadeUpVariants}
+        initial="hidden"
+        animate="visible"
+        className="max-w-md mx-auto px-4 py-16 font-sans"
+        id="auth-forms"
+      >
         <div className="bg-brand-ivory rounded-sm border border-brand-pink p-8 shadow-lg flex flex-col gap-6 relative overflow-hidden">
           <div className="absolute top-0 inset-x-0 h-1 bg-brand-maroon"></div>
 
@@ -238,87 +260,102 @@ export const AccountPages: React.FC = () => {
             </button>
           </div>
 
-          {authError && (
-            <div className="bg-brand-blush border border-brand-rose/40 p-4 rounded-sm flex flex-col gap-2.5 text-xs text-brand-maroon leading-relaxed whitespace-pre-line">
-              <div className="font-semibold flex items-center gap-1.5 text-brand-maroon">
-                <ShieldAlert size={14} className="shrink-0 text-brand-rose" /> Authentication Notice
-              </div>
-              <p className="text-brand-dark/85">{authError}</p>
+          <AnimatePresence>
+            {authError && (
+              <motion.div
+                initial={{ opacity: 0, y: -6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0 }}
+                className="bg-brand-blush border border-brand-rose/40 p-4 rounded-sm flex flex-col gap-2.5 text-xs text-brand-maroon leading-relaxed whitespace-pre-line"
+              >
+                <div className="font-semibold flex items-center gap-1.5 text-brand-maroon">
+                  <ShieldAlert size={14} className="shrink-0 text-brand-rose" /> Authentication Notice
+                </div>
+                <p className="text-brand-dark/85">{authError}</p>
 
-              <div className="border-t border-brand-pink pt-2.5 mt-1 flex flex-col gap-2">
-                <div className="flex flex-col sm:flex-row gap-2">
-                  {authMode === 'login' ? (
-                    <>
+                <div className="border-t border-brand-pink pt-2.5 mt-1 flex flex-col gap-2">
+                  <div className="flex flex-col sm:flex-row gap-2">
+                    {authMode === 'login' ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAuthError(null);
+                            setAuthMode('signup');
+                            if (!name && email) {
+                              const suggestedName = email.split('@')[0];
+                              setName(suggestedName.charAt(0).toUpperCase() + suggestedName.slice(1));
+                            }
+                          }}
+                          className="flex-1 bg-brand-maroon hover:bg-brand-wine text-brand-cream font-semibold py-1.5 px-3 rounded-sm text-[11px] transition-colors cursor-pointer text-center"
+                        >
+                          Create New Account
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleForgotPassword}
+                          disabled={sendingReset}
+                          className="flex-1 bg-brand-ivory border border-brand-pink text-brand-maroon hover:bg-brand-blush font-semibold py-1.5 px-3 rounded-sm text-[11px] transition-colors cursor-pointer text-center"
+                        >
+                          {sendingReset ? 'Sending...' : 'Reset Password'}
+                        </button>
+                      </>
+                    ) : (
                       <button
                         type="button"
                         onClick={() => {
                           setAuthError(null);
-                          setAuthMode('signup');
-                          if (!name && email) {
-                            const suggestedName = email.split('@')[0];
-                            setName(suggestedName.charAt(0).toUpperCase() + suggestedName.slice(1));
-                          }
+                          setAuthMode('login');
                         }}
-                        className="flex-1 bg-brand-maroon hover:bg-brand-wine text-brand-cream font-semibold py-1.5 px-3 rounded-sm text-[11px] transition-colors cursor-pointer text-center"
+                        className="w-full bg-brand-maroon hover:bg-brand-wine text-brand-cream font-semibold py-1.5 px-3 rounded-sm text-[11px] transition-colors cursor-pointer text-center"
                       >
-                        Create New Account
+                        Switch to Sign In
                       </button>
-                      <button
-                        type="button"
-                        onClick={handleForgotPassword}
-                        disabled={sendingReset}
-                        className="flex-1 bg-brand-ivory border border-brand-pink text-brand-maroon hover:bg-brand-blush font-semibold py-1.5 px-3 rounded-sm text-[11px] transition-colors cursor-pointer text-center"
-                      >
-                        {sendingReset ? 'Sending...' : 'Reset Password'}
-                      </button>
-                    </>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAuthError(null);
-                        setAuthMode('login');
-                      }}
-                      className="w-full bg-brand-maroon hover:bg-brand-wine text-brand-cream font-semibold py-1.5 px-3 rounded-sm text-[11px] transition-colors cursor-pointer text-center"
-                    >
-                      Switch to Sign In
-                    </button>
-                  )}
-                </div>
+                    )}
+                  </div>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAuthError(null);
-                    loginAsDemo();
-                    setPage('home');
-                  }}
-                  className="w-full bg-brand-gold-light hover:bg-brand-gold-bright/30 border border-brand-gold/50 text-brand-maroon font-semibold py-2 px-3 rounded-sm transition-colors text-xs flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  <Crown size={13} className="text-brand-gold" />
-                  <span>Log In as Demo User</span>
-                </button>
-              </div>
-            </div>
-          )}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAuthError(null);
+                      loginAsDemo();
+                      setPage('home');
+                    }}
+                    className="w-full bg-brand-gold-light hover:bg-brand-gold-bright/30 border border-brand-gold/50 text-brand-maroon font-semibold py-2 px-3 rounded-sm transition-colors text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <Crown size={13} className="text-brand-gold" />
+                    <span>Log In as Demo User</span>
+                  </button>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           <form onSubmit={handleAuthSubmit} className="flex flex-col gap-4 text-xs">
-            {authMode === 'signup' && (
-              <div className="flex flex-col gap-1">
-                <label className="text-brand-muted font-semibold uppercase text-[10px] tracking-wider">Your Name</label>
-                <div className="relative">
-                  <input
-                    type="text"
-                    required
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="e.g. Sarah & Alex"
-                    className="w-full px-3.5 py-2.5 pl-9 border border-brand-pink bg-brand-cream/50 rounded-sm focus:outline-none focus:border-brand-gold"
-                  />
-                  <User size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-brand-gold" />
-                </div>
-              </div>
-            )}
+            <AnimatePresence>
+              {authMode === 'signup' && (
+                <motion.div
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  exit={{ opacity: 0, height: 0 }}
+                  className="flex flex-col gap-1 overflow-hidden"
+                >
+                  <label className="text-brand-muted font-semibold uppercase text-[10px] tracking-wider">Your Name</label>
+                  <div className="relative">
+                    <input
+                      type="text"
+                      required
+                      maxLength={80}
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="e.g. Sarah & Alex"
+                      className="w-full px-3.5 py-2.5 pl-9 border border-brand-pink bg-brand-cream/50 rounded-sm focus:outline-none focus:border-brand-gold"
+                    />
+                    <User size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-brand-gold" />
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
 
             <div className="flex flex-col gap-1">
               <label className="text-brand-muted font-semibold uppercase text-[10px] tracking-wider">Email Address</label>
@@ -326,6 +363,7 @@ export const AccountPages: React.FC = () => {
                 <input
                   type="email"
                   required
+                  maxLength={160}
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="patron@favwish.store"
@@ -354,6 +392,7 @@ export const AccountPages: React.FC = () => {
                   type={showPassword ? 'text' : 'password'}
                   required
                   minLength={6}
+                  maxLength={128}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••"
@@ -371,18 +410,26 @@ export const AccountPages: React.FC = () => {
               </div>
             </div>
 
-            {resetSent && (
-              <div className="bg-emerald-50 border border-emerald-200 text-emerald-900 p-3 rounded-sm text-xs flex flex-col gap-1">
-                <span className="font-semibold flex items-center gap-1">
-                  <ShieldCheck size={14} className="text-emerald-700" /> Password Reset Email Sent
-                </span>
-                <span>
-                  A reset link has been sent to <strong>{email}</strong>. Check your inbox to set a new password.
-                </span>
-              </div>
-            )}
+            <AnimatePresence>
+              {resetSent && (
+                <motion.div
+                  initial={{ opacity: 0, y: -4 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0 }}
+                  className="bg-emerald-50 border border-emerald-200 text-emerald-900 p-3 rounded-sm text-xs flex flex-col gap-1"
+                >
+                  <span className="font-semibold flex items-center gap-1">
+                    <ShieldCheck size={14} className="text-emerald-700" /> Password Reset Email Sent
+                  </span>
+                  <span>
+                    A reset link has been sent to <strong>{email}</strong>. Check your inbox to set a new password.
+                  </span>
+                </motion.div>
+              )}
+            </AnimatePresence>
 
-            <button
+            <motion.button
+              whileTap={{ scale: 0.98 }}
               type="submit"
               disabled={authLoading}
               className="w-full bg-brand-maroon hover:bg-brand-wine disabled:opacity-60 text-brand-gold-light font-semibold py-3 rounded-sm border border-brand-gold/50 transition-colors mt-1 cursor-pointer text-center uppercase tracking-wider flex items-center justify-center gap-2"
@@ -392,7 +439,7 @@ export const AccountPages: React.FC = () => {
               ) : (
                 <span>{authMode === 'login' ? 'Sign In' : 'Create Account'}</span>
               )}
-            </button>
+            </motion.button>
           </form>
 
           <div className="flex flex-col gap-3 border-t border-brand-pink/60 pt-4 mt-1">
@@ -400,27 +447,29 @@ export const AccountPages: React.FC = () => {
               Or Continue Instantly
             </div>
 
-            <button
+            <motion.button
+              whileTap={{ scale: 0.98 }}
               type="button"
               onClick={async () => {
                 try {
                   setAuthError(null);
                   await loginWithGoogle();
                   setPage('home');
-                } catch (err: any) {
-                  console.warn('Google auth response:', err.code || err.message);
-                  if (err.code === 'auth/popup-closed-by-user' || err.code === 'auth/cancelled-popup-request') {
+                } catch (err: unknown) {
+                  const errObj = err as { code?: string; message?: string };
+                  console.warn('Google auth response:', errObj.code || errObj.message);
+                  if (errObj.code === 'auth/popup-closed-by-user' || errObj.code === 'auth/cancelled-popup-request') {
                     setAuthError('Google sign-in popup was closed or cancelled.');
-                  } else if (err.code === 'auth/popup-blocked') {
+                  } else if (errObj.code === 'auth/popup-blocked') {
                     setAuthError('Google sign-in popup was blocked. Please allow popups or use Demo User.');
-                  } else if (err.code === 'auth/operation-not-allowed') {
+                  } else if (errObj.code === 'auth/operation-not-allowed') {
                     setAuthError('Google Sign-In is pending activation in Firebase. Use Demo User below for instant access.');
-                  } else if (err.code === 'auth/unauthorized-domain') {
+                  } else if (errObj.code === 'auth/unauthorized-domain') {
                     setAuthError('This domain is not yet authorized for Google OAuth. Use Email/Password or Demo User below.');
-                  } else if (err.code === 'auth/invalid-api-key' || err.message?.includes('API key not valid')) {
+                  } else if (errObj.code === 'auth/invalid-api-key' || errObj.message?.includes('API key not valid')) {
                     setAuthError('Firebase API Key is unconfigured. Click "Log In as Demo User" below.');
                   } else {
-                    setAuthError('Google Sign-In notice: ' + (err.message || 'Please try again or use Demo User.'));
+                    setAuthError('Google Sign-In notice: ' + (errObj.message || 'Please try again or use Demo User.'));
                   }
                 }
               }}
@@ -433,9 +482,10 @@ export const AccountPages: React.FC = () => {
                 <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
               </svg>
               <span>Continue with Google</span>
-            </button>
+            </motion.button>
 
-            <button
+            <motion.button
+              whileTap={{ scale: 0.98 }}
               type="button"
               onClick={() => {
                 setAuthError(null);
@@ -446,7 +496,7 @@ export const AccountPages: React.FC = () => {
             >
               <Crown size={14} className="text-brand-gold" />
               <span>Log In as Demo User</span>
-            </button>
+            </motion.button>
           </div>
 
           <div className="text-center text-xs text-brand-muted border-t border-brand-pink/60 pt-4">
@@ -473,7 +523,7 @@ export const AccountPages: React.FC = () => {
             )}
           </div>
         </div>
-      </div>
+      </motion.div>
     );
   }
 
@@ -481,10 +531,15 @@ export const AccountPages: React.FC = () => {
     <div className="max-w-7xl mx-auto px-4 md:px-6 py-8 font-sans" id="account-dashboard">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
         {/* Left Navigation Panel */}
-        <div className="lg:col-span-3 bg-brand-ivory p-6 rounded-sm border border-brand-pink h-fit self-start flex flex-col gap-4">
+        <motion.div
+          variants={fadeUpVariants}
+          initial="hidden"
+          animate="visible"
+          className="lg:col-span-3 bg-brand-ivory p-6 rounded-sm border border-brand-pink h-fit self-start flex flex-col gap-4"
+        >
           <div className="flex items-center gap-3 pb-4 border-b border-brand-pink/60">
             <div className="w-10 h-10 rounded-sm bg-brand-maroon text-brand-gold-bright border border-brand-gold/50 flex items-center justify-center font-serif text-lg font-semibold">
-              {currentUser.name.charAt(0)}
+              {(currentUser.name || 'P').charAt(0)}
             </div>
             <div className="min-w-0">
               <strong className="block text-brand-maroon text-sm leading-snug truncate">{currentUser.name}</strong>
@@ -498,23 +553,35 @@ export const AccountPages: React.FC = () => {
               { id: 'orders', label: `Order History (${orders.length})`, Icon: Clock, domId: 'orders-tab' },
               { id: 'addresses', label: `Saved Addresses (${addresses.length})`, Icon: MapPin },
               { id: 'wishlist', label: `Wishlist (${wishlist.length})`, Icon: Gift, domId: 'wishlist-tab' }
-            ].map(({ id, label, Icon, domId }) => (
-              <button
-                key={id}
-                id={domId}
-                onClick={() => setActiveSubTab(id as any)}
-                className={`w-full text-left px-3 py-2.5 rounded-sm font-semibold cursor-pointer transition-colors flex items-center gap-2 ${
-                  activeSubTab === id
-                    ? 'bg-brand-maroon text-brand-gold-light'
-                    : 'text-brand-maroon/80 hover:bg-brand-blush hover:text-brand-maroon'
-                }`}
-              >
-                <Icon size={14} /> {label}
-              </button>
-            ))}
+            ].map(({ id, label, Icon, domId }) => {
+              const active = activeSubTab === id;
+              return (
+                <button
+                  key={id}
+                  id={domId}
+                  onClick={() => setActiveSubTab(id as typeof activeSubTab)}
+                  className={`relative w-full text-left px-3 py-2.5 rounded-sm font-semibold cursor-pointer transition-colors flex items-center gap-2 ${
+                    active
+                      ? 'text-brand-gold-light'
+                      : 'text-brand-maroon/80 hover:bg-brand-blush hover:text-brand-maroon'
+                  }`}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="account-nav-pill"
+                      transition={ROYAL_SPRING}
+                      className="absolute inset-0 bg-brand-maroon rounded-sm"
+                    />
+                  )}
+                  <Icon size={14} className="relative z-10" />
+                  <span className="relative z-10">{label}</span>
+                </button>
+              );
+            })}
           </div>
 
-          <button
+          <motion.button
+            whileTap={{ scale: 0.97 }}
             onClick={() => {
               logout();
               setPage('home');
@@ -522,411 +589,497 @@ export const AccountPages: React.FC = () => {
             className="w-full text-center border border-brand-rose/40 text-brand-rose hover:bg-brand-blush py-2 rounded-sm text-xs font-semibold cursor-pointer transition-colors mt-3"
           >
             Sign Out
-          </button>
-        </div>
+          </motion.button>
+        </motion.div>
 
         {/* Right Workspace Panels */}
         <div className="lg:col-span-9 flex flex-col gap-6">
-          {/* PROFILE */}
-          {activeSubTab === 'profile' && (
-            <div className="bg-brand-ivory rounded-sm border border-brand-pink p-6 flex flex-col gap-5" id="profile-section">
-              <div className="flex justify-between items-center border-b border-brand-pink/60 pb-3">
-                <h2 className="font-serif font-semibold text-xl text-brand-maroon flex items-center gap-2">
-                  <Crown size={16} className="text-brand-gold" /> Patron Registry Profile
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEditName(currentUser.name || '');
-                    setEditPhone(currentUser.phone || '');
-                    setEditingProfile(!editingProfile);
-                  }}
-                  className="text-xs font-semibold text-brand-wine hover:text-brand-maroon underline cursor-pointer"
-                >
-                  {editingProfile ? 'Cancel' : 'Edit Profile'}
-                </button>
-              </div>
-
-              {profileSaved && (
-                <div className="bg-emerald-50 text-emerald-900 text-xs font-semibold p-2.5 rounded-sm border border-emerald-200">
-                  Profile updated successfully.
-                </div>
-              )}
-
-              {editingProfile ? (
-                <form onSubmit={handleSaveProfile} className="bg-brand-blush/50 p-4 rounded-sm border border-brand-pink flex flex-col gap-3 text-xs">
-                  <div className="flex flex-col gap-1">
-                    <label className="text-brand-muted font-semibold uppercase text-[10px]">Registry Name</label>
-                    <input
-                      type="text"
-                      required
-                      value={editName}
-                      onChange={(e) => setEditName(e.target.value)}
-                      className="px-3.5 py-2 border border-brand-pink rounded-sm focus:outline-none focus:border-brand-gold bg-brand-ivory"
-                    />
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    <label className="text-brand-muted font-semibold uppercase text-[10px]">Phone Number</label>
-                    <input
-                      type="tel"
-                      value={editPhone}
-                      onChange={(e) => setEditPhone(e.target.value)}
-                      placeholder="+1 (555) 000-0000"
-                      className="px-3.5 py-2 border border-brand-pink rounded-sm focus:outline-none focus:border-brand-gold bg-brand-ivory font-mono"
-                    />
-                  </div>
+          <AnimatePresence mode="wait">
+            {/* PROFILE */}
+            {activeSubTab === 'profile' && (
+              <motion.div
+                key="profile"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.24, ease: ROYAL_EASE }}
+                className="bg-brand-ivory rounded-sm border border-brand-pink p-6 flex flex-col gap-5"
+                id="profile-section"
+              >
+                <div className="flex justify-between items-center border-b border-brand-pink/60 pb-3">
+                  <h2 className="font-serif font-semibold text-xl text-brand-maroon flex items-center gap-2">
+                    <Crown size={16} className="text-brand-gold" /> Patron Registry Profile
+                  </h2>
                   <button
-                    type="submit"
-                    disabled={profileSaving}
-                    className="bg-brand-maroon hover:bg-brand-wine text-brand-cream font-semibold py-2 px-5 rounded-sm self-start transition-colors cursor-pointer mt-1"
+                    type="button"
+                    onClick={() => {
+                      setEditName(currentUser.name || '');
+                      setEditPhone(currentUser.phone || '');
+                      setEditingProfile(!editingProfile);
+                    }}
+                    className="text-xs font-semibold text-brand-wine hover:text-brand-maroon underline cursor-pointer"
                   >
-                    {profileSaving ? 'Saving...' : 'Save Changes'}
-                  </button>
-                </form>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 text-xs text-brand-muted leading-normal">
-                  <div className="flex flex-col gap-4">
-                    <div>
-                      <span className="text-[10px] font-semibold text-brand-gold uppercase tracking-wider">Registry Name</span>
-                      <strong className="block text-brand-maroon text-sm font-semibold mt-0.5">{currentUser.name}</strong>
-                    </div>
-                    <div>
-                      <span className="text-[10px] font-semibold text-brand-gold uppercase tracking-wider">Primary Email</span>
-                      <strong className="block text-brand-maroon text-sm font-semibold mt-0.5">{currentUser.email || 'Phone verified profile'}</strong>
-                    </div>
-                    {currentUser.phone && (
-                      <div>
-                        <span className="text-[10px] font-semibold text-brand-gold uppercase tracking-wider">Phone Number</span>
-                        <strong className="block text-brand-maroon text-sm font-semibold font-mono mt-0.5">{currentUser.phone}</strong>
-                      </div>
-                    )}
-                    <div>
-                      <span className="text-[10px] font-semibold text-brand-gold uppercase tracking-wider">Membership Status</span>
-                      <strong className="block text-emerald-800 font-semibold mt-0.5 flex items-center gap-1">
-                        <ShieldCheck size={14} className="text-emerald-700" /> Royal Registry Member ({currentUser.uid === 'demo-user-id' ? 'Demo Mode' : 'Verified'})
-                      </strong>
-                    </div>
-                  </div>
-
-                  <div className="bg-brand-blush/60 p-5 rounded-sm border border-brand-pink flex flex-col gap-3">
-                    <h4 className="font-serif font-semibold text-brand-maroon text-base">
-                      Patron Privileges
-                    </h4>
-                    <ul className="list-disc pl-4 flex flex-col gap-2 text-brand-dark/85">
-                      <li>Tarnish-resistant plating warranty on all jewelry gifts.</li>
-                      <li>Complimentary precision calligraphy engraving.</li>
-                      <li>Priority velvet presentation box wrapping on all dispatches.</li>
-                    </ul>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* ORDERS */}
-          {activeSubTab === 'orders' && (
-            <div className="bg-brand-ivory rounded-sm border border-brand-pink p-6 flex flex-col gap-5" id="orders-section">
-              <div className="border-b border-brand-pink/60 pb-3 flex justify-between items-center">
-                <h2 className="font-serif font-semibold text-xl text-brand-maroon">
-                  Gift Order History
-                </h2>
-                {orders.length > 0 && (
-                  <button
-                    onClick={clearOrders}
-                    className="text-[10px] bg-brand-blush text-brand-rose hover:bg-brand-pink/40 font-semibold px-3 py-1 rounded-sm border border-brand-pink cursor-pointer"
-                  >
-                    Clear History
-                  </button>
-                )}
-              </div>
-
-              {orders.length === 0 ? (
-                <div className="text-center py-10 flex flex-col items-center justify-center gap-3">
-                  <Clock size={34} className="text-brand-pink" />
-                  <p className="text-xs text-brand-muted">You haven't placed any gift orders yet.</p>
-                  <button
-                    onClick={() => setPage('shop')}
-                    className="bg-brand-maroon hover:bg-brand-wine text-brand-cream text-xs font-semibold px-5 py-2 rounded-sm cursor-pointer"
-                  >
-                    Shop Bestsellers
+                    {editingProfile ? 'Cancel' : 'Edit Profile'}
                   </button>
                 </div>
-              ) : (
-                <div className="flex flex-col gap-5">
-                  {orders.map(ord => (
-                    <div key={ord.id} className="border border-brand-pink rounded-sm overflow-hidden">
-                      <div className="bg-brand-blush/60 p-3.5 text-xs flex flex-wrap items-center justify-between gap-3 border-b border-brand-pink/60">
-                        <div className="flex items-center gap-5 flex-wrap">
-                          <div>
-                            <span className="text-[10px] text-brand-muted font-semibold uppercase block">Ordered on</span>
-                            <span className="font-semibold text-brand-maroon">{ord.date}</span>
-                          </div>
-                          <div>
-                            <span className="text-[10px] text-brand-muted font-semibold uppercase block">Total Price</span>
-                            <span className="font-semibold text-brand-wine font-mono tabular-nums">₹{ord.total.toFixed(2)}</span>
-                          </div>
-                          <div>
-                            <span className="text-[10px] text-brand-muted font-semibold uppercase block">Recipient</span>
-                            <span className="font-semibold text-brand-maroon truncate max-w-xs block">{ord.address.name}</span>
-                          </div>
-                        </div>
 
-                        <div>
-                          <span className="text-[10px] text-brand-muted font-semibold uppercase block text-right">Order ID</span>
-                          <span className="font-mono font-semibold text-brand-maroon">{ord.id}</span>
-                        </div>
-                      </div>
+                <AnimatePresence>
+                  {profileSaved && (
+                    <motion.div
+                      initial={{ opacity: 0, y: -4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0 }}
+                      className="bg-emerald-50 text-emerald-900 text-xs font-semibold p-2.5 rounded-sm border border-emerald-200"
+                    >
+                      Profile updated successfully.
+                    </motion.div>
+                  )}
+                </AnimatePresence>
 
-                      <div className="p-4 flex flex-col gap-3 bg-brand-ivory text-xs text-brand-muted">
-                        {ord.items.map((item, idx) => (
-                          <div key={idx} className="flex gap-3 justify-between items-center pb-3 last:pb-0 last:border-0 border-b border-brand-pink/40">
-                            <div className="flex gap-3 items-center">
-                              <img src={item.image} alt={item.name} className="w-12 h-12 object-contain bg-[#FAF7F0] p-0.5 rounded-sm border border-brand-pink" />
-                              <div className="max-w-md">
-                                <strong className="block text-brand-maroon font-serif text-sm leading-snug">{item.name}</strong>
-                                <span className="text-[10px] text-brand-muted block mt-0.5">Quantity: {item.quantity}</span>
-                                {item.personalizationText && (
-                                  <span className="text-[10px] text-brand-wine block font-medium mt-0.5">Inscription: {item.personalizationText}</span>
-                                )}
-                              </div>
-                            </div>
-                            <span className="font-semibold font-mono text-brand-maroon shrink-0 tabular-nums">
-                              ₹{(item.price * item.quantity).toFixed(2)}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-
-                      <div className="bg-brand-cream p-3 border-t border-brand-pink/60 flex flex-wrap items-center justify-between gap-3 text-xs">
-                        <div className="flex items-center gap-1.5 text-brand-muted font-mono">
-                          <span>Tracker:</span>
-                          <strong className="text-brand-maroon">{ord.trackingNumber}</strong>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <span className="text-[10px] text-brand-muted uppercase font-semibold">Status</span>
-                          <span className="bg-brand-maroon text-brand-gold-light text-[9px] font-semibold px-2.5 py-0.5 rounded-sm uppercase tracking-wider">
-                            {ord.status}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* SAVED ADDRESSES */}
-          {activeSubTab === 'addresses' && (
-            <div className="bg-brand-ivory rounded-sm border border-brand-pink p-6 flex flex-col gap-5" id="addresses-section">
-              <div className="flex items-center justify-between border-b border-brand-pink/60 pb-3">
-                <h2 className="font-serif font-semibold text-xl text-brand-maroon">
-                  Saved Address Profiles
-                </h2>
-                <button
-                  onClick={() => setAddressFormOpen(!addressFormOpen)}
-                  className="bg-brand-maroon hover:bg-brand-wine text-brand-cream text-xs font-semibold py-1.5 px-4 rounded-sm cursor-pointer transition-colors"
-                >
-                  {addressFormOpen ? 'Cancel' : '+ Add Address'}
-                </button>
-              </div>
-
-              {addressFormOpen && (
-                <form onSubmit={handleCreateAddress} className="bg-brand-blush/50 p-5 rounded-sm border border-brand-pink flex flex-col gap-3 text-xs">
-                  <h3 className="font-serif font-semibold text-brand-maroon text-sm">New Address Profile</h3>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {editingProfile ? (
+                  <form onSubmit={handleSaveProfile} className="bg-brand-blush/50 p-4 rounded-sm border border-brand-pink flex flex-col gap-3 text-xs">
                     <div className="flex flex-col gap-1">
-                      <label className="text-brand-muted font-semibold uppercase text-[9px]">Full Name</label>
+                      <label className="text-brand-muted font-semibold uppercase text-[10px]">Registry Name</label>
                       <input
                         type="text"
                         required
-                        value={fullName}
-                        onChange={(e) => setFullName(e.target.value)}
-                        placeholder="e.g. Juliet Capulet"
-                        className="px-3.5 py-2 border border-brand-pink bg-brand-ivory rounded-sm focus:outline-none focus:border-brand-gold"
+                        maxLength={80}
+                        value={editName}
+                        onChange={(e) => setEditName(e.target.value)}
+                        className="px-3.5 py-2 border border-brand-pink rounded-sm focus:outline-none focus:border-brand-gold bg-brand-ivory"
                       />
                     </div>
                     <div className="flex flex-col gap-1">
-                      <label className="text-brand-muted font-semibold uppercase text-[9px]">Phone Number</label>
+                      <label className="text-brand-muted font-semibold uppercase text-[10px]">Phone Number</label>
                       <input
                         type="tel"
-                        required
-                        value={addressPhone}
-                        onChange={(e) => setAddressPhone(e.target.value)}
-                        placeholder="+1 (555) 786-1212"
-                        className="px-3.5 py-2 border border-brand-pink bg-brand-ivory rounded-sm focus:outline-none focus:border-brand-gold font-mono"
+                        maxLength={30}
+                        value={editPhone}
+                        onChange={(e) => setEditPhone(e.target.value)}
+                        placeholder="+1 (555) 000-0000"
+                        className="px-3.5 py-2 border border-brand-pink rounded-sm focus:outline-none focus:border-brand-gold bg-brand-ivory font-mono"
                       />
                     </div>
-                  </div>
-
-                  <div className="flex flex-col gap-1">
-                    <label className="text-brand-muted font-semibold uppercase text-[9px]">Street Address</label>
-                    <input
-                      type="text"
-                      required
-                      value={streetAddress}
-                      onChange={(e) => setStreetAddress(e.target.value)}
-                      placeholder="88 Rose Garden Terrace"
-                      className="px-3.5 py-2 border border-brand-pink bg-brand-ivory rounded-sm focus:outline-none focus:border-brand-gold"
-                    />
-                  </div>
-
-                  <div className="grid grid-cols-3 gap-3">
-                    <div className="flex flex-col gap-1">
-                      <label className="text-brand-muted font-semibold uppercase text-[9px]">City</label>
-                      <input
-                        type="text"
-                        required
-                        value={city}
-                        onChange={(e) => setCity(e.target.value)}
-                        placeholder="New York"
-                        className="px-3.5 py-2 border border-brand-pink bg-brand-ivory rounded-sm focus:outline-none focus:border-brand-gold"
-                      />
-                    </div>
-                    <div className="flex flex-col gap-1">
-                      <label className="text-brand-muted font-semibold uppercase text-[9px]">State</label>
-                      <input
-                        type="text"
-                        required
-                        value={state}
-                        onChange={(e) => setState(e.target.value)}
-                        placeholder="NY"
-                        className="px-3.5 py-2 border border-brand-pink bg-brand-ivory rounded-sm focus:outline-none focus:border-brand-gold"
-                      />
-                    </div>
-                    <div className="flex flex-col gap-1">
-                      <label className="text-brand-muted font-semibold uppercase text-[9px]">Zip Code</label>
-                      <input
-                        type="text"
-                        required
-                        value={zipCode}
-                        onChange={(e) => setZipCode(e.target.value)}
-                        placeholder="10014"
-                        className="px-3.5 py-2 border border-brand-pink bg-brand-ivory rounded-sm focus:outline-none focus:border-brand-gold font-mono"
-                      />
-                    </div>
-                  </div>
-
-                  <button
-                    type="submit"
-                    className="bg-brand-maroon hover:bg-brand-wine text-brand-cream font-semibold py-2 px-5 rounded-sm transition-colors cursor-pointer self-start"
-                  >
-                    Save Address Profile
-                  </button>
-                </form>
-              )}
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {addresses.map(addr => (
-                  <div
-                    key={addr.id}
-                    className="border border-brand-pink bg-brand-cream/40 p-4 rounded-sm relative flex flex-col justify-between"
-                  >
-                    <div className="text-xs text-brand-muted leading-normal flex flex-col gap-0.5">
-                      <span className="font-semibold text-brand-maroon text-sm flex items-center gap-1.5 mb-1">
-                        {addr.name}
-                        {addr.isDefault && (
-                          <span className="bg-brand-gold-light text-brand-maroon text-[8px] px-1.5 py-0.5 rounded-sm border border-brand-gold/40 uppercase font-semibold tracking-wider">
-                            Default
-                          </span>
-                        )}
-                      </span>
-                      <span>{addr.street}</span>
-                      <span>{addr.city}, {addr.state} {addr.zipCode}</span>
-                      <span className="font-mono text-[11px]">Phone: {addr.phone}</span>
-                    </div>
-
-                    <div className="border-t border-brand-pink/50 pt-3 mt-3 flex justify-end">
-                      <button
-                        onClick={() => deleteAddress(addr.id)}
-                        className="text-[11px] text-brand-rose hover:text-brand-maroon font-semibold flex items-center gap-1 cursor-pointer"
-                        title="Delete address profile"
-                      >
-                        <Trash2 size={13} /> Delete
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* WISHLIST */}
-          {activeSubTab === 'wishlist' && (
-            <div className="bg-brand-ivory rounded-sm border border-brand-pink p-6 flex flex-col gap-5" id="wishlist-section">
-              <h2 className="font-serif font-semibold text-xl text-brand-maroon border-b border-brand-pink/60 pb-3">
-                Saved Gifting Wishlist
-              </h2>
-
-              {wishlistNotice && (
-                <div className="bg-emerald-50 border border-emerald-200 text-emerald-900 px-3.5 py-2.5 rounded-sm text-xs font-medium">
-                  {wishlistNotice}
-                </div>
-              )}
-
-              {wishlist.length === 0 ? (
-                <div className="text-center py-10 flex flex-col items-center justify-center gap-3">
-                  <Gift size={34} className="text-brand-pink" />
-                  <p className="text-xs text-brand-muted">Your wishlist is currently empty.</p>
-                  <button
-                    onClick={() => setPage('shop')}
-                    className="bg-brand-maroon hover:bg-brand-wine text-brand-cream text-xs font-semibold px-5 py-2 rounded-sm cursor-pointer"
-                  >
-                    Discover Keepsakes
-                  </button>
-                </div>
-              ) : (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                  {wishlist.map(product => (
-                    <div
-                      key={product.id}
-                      className="border border-brand-pink rounded-sm overflow-hidden p-3 bg-brand-cream/40 flex flex-col justify-between"
+                    <motion.button
+                      whileTap={{ scale: 0.97 }}
+                      type="submit"
+                      disabled={profileSaving}
+                      className="bg-brand-maroon hover:bg-brand-wine text-brand-cream font-semibold py-2 px-5 rounded-sm self-start transition-colors cursor-pointer mt-1"
                     >
-                      <div className="relative aspect-square rounded-sm overflow-hidden bg-[#FAF7F0] border border-brand-pink/50">
-                        <img
-                          src={product.image}
-                          alt={product.name}
-                          className="w-full h-full object-contain p-2 cursor-pointer"
-                          onClick={() => viewProduct(product.id)}
-                        />
-                        <button
-                          onClick={() => toggleWishlist(product)}
-                          className="absolute top-2 right-2 p-1.5 rounded-sm bg-brand-ivory/90 hover:bg-brand-ivory text-brand-rose border border-brand-pink transition-colors cursor-pointer"
-                          title="Remove from wishlist"
-                        >
-                          <Trash2 size={13} />
-                        </button>
+                      {profileSaving ? 'Saving...' : 'Save Changes'}
+                    </motion.button>
+                  </form>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 text-xs text-brand-muted leading-normal">
+                    <div className="flex flex-col gap-4">
+                      <div>
+                        <span className="text-[10px] font-semibold text-brand-gold uppercase tracking-wider">Registry Name</span>
+                        <strong className="block text-brand-maroon text-sm font-semibold mt-0.5">{currentUser.name}</strong>
+                      </div>
+                      <div>
+                        <span className="text-[10px] font-semibold text-brand-gold uppercase tracking-wider">Primary Email</span>
+                        <strong className="block text-brand-maroon text-sm font-semibold mt-0.5">{currentUser.email || 'Phone verified profile'}</strong>
+                      </div>
+                      {currentUser.phone && (
+                        <div>
+                          <span className="text-[10px] font-semibold text-brand-gold uppercase tracking-wider">Phone Number</span>
+                          <strong className="block text-brand-maroon text-sm font-semibold font-mono mt-0.5">{currentUser.phone}</strong>
+                        </div>
+                      )}
+                      <div>
+                        <span className="text-[10px] font-semibold text-brand-gold uppercase tracking-wider">Membership Status</span>
+                        <strong className="block text-emerald-800 font-semibold mt-0.5 flex items-center gap-1">
+                          <ShieldCheck size={14} className="text-emerald-700" /> Royal Registry Member ({currentUser.uid === 'demo-user-id' ? 'Demo Mode' : 'Verified'})
+                        </strong>
+                      </div>
+                    </div>
+
+                    <div className="bg-brand-blush/60 p-5 rounded-sm border border-brand-pink flex flex-col gap-3">
+                      <h4 className="font-serif font-semibold text-brand-maroon text-base">
+                        Patron Privileges
+                      </h4>
+                      <ul className="list-disc pl-4 flex flex-col gap-2 text-brand-dark/85">
+                        <li>Tarnish-resistant plating warranty on all jewelry gifts.</li>
+                        <li>Complimentary precision calligraphy engraving.</li>
+                        <li>Priority velvet presentation box wrapping on all dispatches.</li>
+                      </ul>
+                    </div>
+                  </div>
+                )}
+              </motion.div>
+            )}
+
+            {/* ORDERS */}
+            {activeSubTab === 'orders' && (
+              <motion.div
+                key="orders"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.24, ease: ROYAL_EASE }}
+                className="bg-brand-ivory rounded-sm border border-brand-pink p-6 flex flex-col gap-5"
+                id="orders-section"
+              >
+                <div className="border-b border-brand-pink/60 pb-3 flex justify-between items-center">
+                  <h2 className="font-serif font-semibold text-xl text-brand-maroon">
+                    Gift Order History
+                  </h2>
+                  {orders.length > 0 && (
+                    <button
+                      onClick={clearOrders}
+                      className="text-[10px] bg-brand-blush text-brand-rose hover:bg-brand-pink/40 font-semibold px-3 py-1 rounded-sm border border-brand-pink cursor-pointer"
+                    >
+                      Clear History
+                    </button>
+                  )}
+                </div>
+
+                {orders.length === 0 ? (
+                  <div className="text-center py-10 flex flex-col items-center justify-center gap-3">
+                    <Clock size={34} className="text-brand-pink" />
+                    <p className="text-xs text-brand-muted">You haven't placed any gift orders yet.</p>
+                    <motion.button
+                      whileTap={{ scale: 0.97 }}
+                      onClick={() => setPage('shop')}
+                      className="bg-brand-maroon hover:bg-brand-wine text-brand-cream text-xs font-semibold px-5 py-2 rounded-sm cursor-pointer"
+                    >
+                      Shop Bestsellers
+                    </motion.button>
+                  </div>
+                ) : (
+                  <div className="flex flex-col gap-5">
+                    {orders.map(ord => (
+                      <div key={ord.id} className="border border-brand-pink rounded-sm overflow-hidden">
+                        <div className="bg-brand-blush/60 p-3.5 text-xs flex flex-wrap items-center justify-between gap-3 border-b border-brand-pink/60">
+                          <div className="flex items-center gap-5 flex-wrap">
+                            <div>
+                              <span className="text-[10px] text-brand-muted font-semibold uppercase block">Ordered on</span>
+                              <span className="font-semibold text-brand-maroon">{ord.date}</span>
+                            </div>
+                            <div>
+                              <span className="text-[10px] text-brand-muted font-semibold uppercase block">Total Price</span>
+                              <span className="font-semibold text-brand-wine font-mono tabular-nums">₹{ord.total.toFixed(2)}</span>
+                            </div>
+                            <div>
+                              <span className="text-[10px] text-brand-muted font-semibold uppercase block">Recipient</span>
+                              <span className="font-semibold text-brand-maroon truncate max-w-xs block">{ord.address.name}</span>
+                            </div>
+                          </div>
+
+                          <div>
+                            <span className="text-[10px] text-brand-muted font-semibold uppercase block text-right">Order ID</span>
+                            <span className="font-mono font-semibold text-brand-maroon">{ord.id}</span>
+                          </div>
+                        </div>
+
+                        <div className="p-4 flex flex-col gap-3 bg-brand-ivory text-xs text-brand-muted">
+                          {ord.items.map((item, idx) => {
+                            const safeThumb = sanitizeImageUrl(item.image) || '/favicon.ico';
+                            return (
+                              <div key={idx} className="flex gap-3 justify-between items-center pb-3 last:pb-0 last:border-0 border-b border-brand-pink/40">
+                                <div className="flex gap-3 items-center">
+                                  <img src={safeThumb} alt={item.name} className="w-12 h-12 object-contain bg-[#FAF7F0] p-0.5 rounded-sm border border-brand-pink" />
+                                  <div className="max-w-md">
+                                    <strong className="block text-brand-maroon font-serif text-sm leading-snug">{item.name}</strong>
+                                    <span className="text-[10px] text-brand-muted block mt-0.5">Quantity: {item.quantity}</span>
+                                    {item.personalizationText && (
+                                      <span className="text-[10px] text-brand-wine block font-medium mt-0.5">Inscription: {item.personalizationText}</span>
+                                    )}
+                                  </div>
+                                </div>
+                                <span className="font-semibold font-mono text-brand-maroon shrink-0 tabular-nums">
+                                  ₹{(item.price * item.quantity).toFixed(2)}
+                                </span>
+                              </div>
+                            );
+                          })}
+                        </div>
+
+                        <div className="bg-brand-cream p-3 border-t border-brand-pink/60 flex flex-wrap items-center justify-between gap-3 text-xs">
+                          <div className="flex items-center gap-1.5 text-brand-muted font-mono">
+                            <span>Tracker:</span>
+                            <strong className="text-brand-maroon">{ord.trackingNumber}</strong>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-[10px] text-brand-muted uppercase font-semibold">Status</span>
+                            <span className="bg-brand-maroon text-brand-gold-light text-[9px] font-semibold px-2.5 py-0.5 rounded-sm uppercase tracking-wider">
+                              {ord.status}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </motion.div>
+            )}
+
+            {/* SAVED ADDRESSES */}
+            {activeSubTab === 'addresses' && (
+              <motion.div
+                key="addresses"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.24, ease: ROYAL_EASE }}
+                className="bg-brand-ivory rounded-sm border border-brand-pink p-6 flex flex-col gap-5"
+                id="addresses-section"
+              >
+                <div className="flex items-center justify-between border-b border-brand-pink/60 pb-3">
+                  <h2 className="font-serif font-semibold text-xl text-brand-maroon">
+                    Saved Address Profiles
+                  </h2>
+                  <motion.button
+                    whileTap={{ scale: 0.96 }}
+                    onClick={() => setAddressFormOpen(!addressFormOpen)}
+                    className="bg-brand-maroon hover:bg-brand-wine text-brand-cream text-xs font-semibold py-1.5 px-4 rounded-sm cursor-pointer transition-colors"
+                  >
+                    {addressFormOpen ? 'Cancel' : '+ Add Address'}
+                  </motion.button>
+                </div>
+
+                <AnimatePresence>
+                  {addressFormOpen && (
+                    <motion.form
+                      initial={{ opacity: 0, height: 0 }}
+                      animate={{ opacity: 1, height: 'auto' }}
+                      exit={{ opacity: 0, height: 0 }}
+                      transition={{ duration: 0.25, ease: ROYAL_EASE }}
+                      onSubmit={handleCreateAddress}
+                      className="bg-brand-blush/50 p-5 rounded-sm border border-brand-pink flex flex-col gap-3 text-xs overflow-hidden"
+                    >
+                      <h3 className="font-serif font-semibold text-brand-maroon text-sm">New Address Profile</h3>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="flex flex-col gap-1">
+                          <label className="text-brand-muted font-semibold uppercase text-[9px]">Full Name</label>
+                          <input
+                            type="text"
+                            required
+                            maxLength={100}
+                            value={fullName}
+                            onChange={(e) => setFullName(e.target.value)}
+                            placeholder="e.g. Juliet Capulet"
+                            className="px-3.5 py-2 border border-brand-pink bg-brand-ivory rounded-sm focus:outline-none focus:border-brand-gold"
+                          />
+                        </div>
+                        <div className="flex flex-col gap-1">
+                          <label className="text-brand-muted font-semibold uppercase text-[9px]">Phone Number</label>
+                          <input
+                            type="tel"
+                            required
+                            maxLength={30}
+                            value={addressPhone}
+                            onChange={(e) => setAddressPhone(e.target.value)}
+                            placeholder="+1 (555) 786-1212"
+                            className="px-3.5 py-2 border border-brand-pink bg-brand-ivory rounded-sm focus:outline-none focus:border-brand-gold font-mono"
+                          />
+                        </div>
                       </div>
 
-                      <div className="mt-3 text-xs flex-1 flex flex-col justify-between gap-2">
-                        <div>
-                          <span className="text-[10px] text-brand-gold uppercase tracking-wider font-semibold block">{product.category}</span>
-                          <strong
-                            onClick={() => viewProduct(product.id)}
-                            className="font-serif block text-brand-maroon hover:text-brand-rose mt-0.5 font-semibold cursor-pointer leading-snug line-clamp-2 h-9 text-sm"
-                          >
-                            {product.name}
-                          </strong>
-                        </div>
+                      <div className="flex flex-col gap-1">
+                        <label className="text-brand-muted font-semibold uppercase text-[9px]">Street Address</label>
+                        <input
+                          type="text"
+                          required
+                          maxLength={200}
+                          value={streetAddress}
+                          onChange={(e) => setStreetAddress(e.target.value)}
+                          placeholder="88 Rose Garden Terrace"
+                          className="px-3.5 py-2 border border-brand-pink bg-brand-ivory rounded-sm focus:outline-none focus:border-brand-gold"
+                        />
+                      </div>
 
-                        <div className="flex flex-col gap-2">
-                          <span className="font-mono text-brand-wine font-semibold text-sm block tabular-nums">
-                            ₹{product.price.toFixed(2)}
-                          </span>
-                          <button
-                            onClick={() => handleWishlistAddToCart(product)}
-                            className="w-full bg-brand-blush hover:bg-brand-maroon text-brand-maroon hover:text-brand-cream font-semibold py-2 rounded-sm border border-brand-pink hover:border-brand-maroon transition-colors cursor-pointer text-center"
-                          >
-                            Add To Cart
-                          </button>
+                      <div className="grid grid-cols-3 gap-3">
+                        <div className="flex flex-col gap-1">
+                          <label className="text-brand-muted font-semibold uppercase text-[9px]">City</label>
+                          <input
+                            type="text"
+                            required
+                            maxLength={80}
+                            value={city}
+                            onChange={(e) => setCity(e.target.value)}
+                            placeholder="New York"
+                            className="px-3.5 py-2 border border-brand-pink bg-brand-ivory rounded-sm focus:outline-none focus:border-brand-gold"
+                          />
                         </div>
+                        <div className="flex flex-col gap-1">
+                          <label className="text-brand-muted font-semibold uppercase text-[9px]">State</label>
+                          <input
+                            type="text"
+                            required
+                            maxLength={80}
+                            value={state}
+                            onChange={(e) => setState(e.target.value)}
+                            placeholder="NY"
+                            className="px-3.5 py-2 border border-brand-pink bg-brand-ivory rounded-sm focus:outline-none focus:border-brand-gold"
+                          />
+                        </div>
+                        <div className="flex flex-col gap-1">
+                          <label className="text-brand-muted font-semibold uppercase text-[9px]">Zip Code</label>
+                          <input
+                            type="text"
+                            required
+                            maxLength={20}
+                            value={zipCode}
+                            onChange={(e) => setZipCode(e.target.value)}
+                            placeholder="10014"
+                            className="px-3.5 py-2 border border-brand-pink bg-brand-ivory rounded-sm focus:outline-none focus:border-brand-gold font-mono"
+                          />
+                        </div>
+                      </div>
+
+                      <motion.button
+                        whileTap={{ scale: 0.97 }}
+                        type="submit"
+                        className="bg-brand-maroon hover:bg-brand-wine text-brand-cream font-semibold py-2 px-5 rounded-sm transition-colors cursor-pointer self-start"
+                      >
+                        Save Address Profile
+                      </motion.button>
+                    </motion.form>
+                  )}
+                </AnimatePresence>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {addresses.map(addr => (
+                    <div
+                      key={addr.id}
+                      className="border border-brand-pink bg-brand-cream/40 p-4 rounded-sm relative flex flex-col justify-between"
+                    >
+                      <div className="text-xs text-brand-muted leading-normal flex flex-col gap-0.5">
+                        <span className="font-semibold text-brand-maroon text-sm flex items-center gap-1.5 mb-1">
+                          {addr.name}
+                          {addr.isDefault && (
+                            <span className="bg-brand-gold-light text-brand-maroon text-[8px] px-1.5 py-0.5 rounded-sm border border-brand-gold/40 uppercase font-semibold tracking-wider">
+                              Default
+                            </span>
+                          )}
+                        </span>
+                        <span>{addr.street}</span>
+                        <span>{addr.city}, {addr.state} {addr.zipCode}</span>
+                        <span className="font-mono text-[11px]">Phone: {addr.phone}</span>
+                      </div>
+
+                      <div className="border-t border-brand-pink/50 pt-3 mt-3 flex justify-end">
+                        <button
+                          onClick={() => deleteAddress(addr.id)}
+                          className="text-[11px] text-brand-rose hover:text-brand-maroon font-semibold flex items-center gap-1 cursor-pointer"
+                          title="Delete address profile"
+                        >
+                          <Trash2 size={13} /> Delete
+                        </button>
                       </div>
                     </div>
                   ))}
                 </div>
-              )}
-            </div>
-          )}
+              </motion.div>
+            )}
+
+            {/* WISHLIST */}
+            {activeSubTab === 'wishlist' && (
+              <motion.div
+                key="wishlist"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -6 }}
+                transition={{ duration: 0.24, ease: ROYAL_EASE }}
+                className="bg-brand-ivory rounded-sm border border-brand-pink p-6 flex flex-col gap-5"
+                id="wishlist-section"
+              >
+                <h2 className="font-serif font-semibold text-xl text-brand-maroon border-b border-brand-pink/60 pb-3">
+                  Saved Gifting Wishlist
+                </h2>
+
+                <AnimatePresence>
+                  {wishlistNotice && (
+                    <motion.div
+                      initial={{ opacity: 0, y: -4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0 }}
+                      className="bg-emerald-50 border border-emerald-200 text-emerald-900 px-3.5 py-2.5 rounded-sm text-xs font-medium"
+                    >
+                      {wishlistNotice}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+
+                {wishlist.length === 0 ? (
+                  <div className="text-center py-10 flex flex-col items-center justify-center gap-3">
+                    <Gift size={34} className="text-brand-pink" />
+                    <p className="text-xs text-brand-muted">Your wishlist is currently empty.</p>
+                    <motion.button
+                      whileTap={{ scale: 0.97 }}
+                      onClick={() => setPage('shop')}
+                      className="bg-brand-maroon hover:bg-brand-wine text-brand-cream text-xs font-semibold px-5 py-2 rounded-sm cursor-pointer"
+                    >
+                      Discover Keepsakes
+                    </motion.button>
+                  </div>
+                ) : (
+                  <motion.div
+                    variants={staggerGridVariants}
+                    initial="hidden"
+                    animate="visible"
+                    className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"
+                  >
+                    {wishlist.map(product => {
+                      const safeImg = sanitizeImageUrl(product.image) || '/favicon.ico';
+                      return (
+                        <motion.div
+                          layout
+                          key={product.id}
+                          whileHover={{ y: -3 }}
+                          transition={{ duration: 0.22, ease: ROYAL_EASE }}
+                          className="border border-brand-pink hover:border-brand-gold rounded-sm overflow-hidden p-3 bg-brand-cream/40 flex flex-col justify-between transition-colors"
+                        >
+                          <div className="relative aspect-square rounded-sm overflow-hidden bg-[#FAF7F0] border border-brand-pink/50">
+                            <img
+                              src={safeImg}
+                              alt={product.name}
+                              className="w-full h-full object-contain p-2 cursor-pointer"
+                              onClick={() => viewProduct(product.id)}
+                            />
+                            <motion.button
+                              whileTap={{ scale: 0.85 }}
+                              onClick={() => toggleWishlist(product)}
+                              className="absolute top-2 right-2 p-1.5 rounded-sm bg-brand-ivory/90 hover:bg-brand-ivory text-brand-rose border border-brand-pink transition-colors cursor-pointer"
+                              title="Remove from wishlist"
+                            >
+                              <Trash2 size={13} />
+                            </motion.button>
+                          </div>
+
+                          <div className="mt-3 text-xs flex-1 flex flex-col justify-between gap-2">
+                            <div>
+                              <span className="text-[10px] text-brand-gold uppercase tracking-wider font-semibold block">{product.category}</span>
+                              <strong
+                                onClick={() => viewProduct(product.id)}
+                                className="font-serif block text-brand-maroon hover:text-brand-rose mt-0.5 font-semibold cursor-pointer leading-snug line-clamp-2 h-9 text-sm"
+                              >
+                                {product.name}
+                              </strong>
+                            </div>
+
+                            <div className="flex flex-col gap-2">
+                              <span className="font-mono text-brand-wine font-semibold text-sm block tabular-nums">
+                                ₹{product.price.toFixed(2)}
+                              </span>
+                              <motion.button
+                                whileTap={{ scale: 0.97 }}
+                                onClick={() => handleWishlistAddToCart(product)}
+                                className="w-full bg-brand-blush hover:bg-brand-maroon text-brand-maroon hover:text-brand-cream font-semibold py-2 rounded-sm border border-brand-pink hover:border-brand-maroon transition-colors cursor-pointer text-center"
+                              >
+                                Add To Cart
+                              </motion.button>
+                            </div>
+                          </div>
+                        </motion.div>
+                      );
+                    })}
+                  </motion.div>
+                )}
+              </motion.div>
+            )}
+          </AnimatePresence>
         </div>
       </div>
     </div>

@@ -1,10 +1,20 @@
 import React, { useState } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
 import { useApp } from '../context/AppContext';
 import { ProductCard } from './Homepage';
 import { Star, Grid, List, RefreshCw, X, SlidersHorizontal, Gift, Plus } from 'lucide-react';
 import { CATEGORIES, OCCASIONS } from '../data/products';
 import { Product } from '../types';
 import { AddProductModal } from './AddProductModal';
+import { CustomProductSlots } from './CustomProductSlots';
+import {
+  ROYAL_EASE,
+  ROYAL_SPRING,
+  VIEWPORT_ONCE,
+  fadeUpVariants,
+  staggerGridVariants,
+} from '../lib/motion';
+import { sanitizeExternalLink, sanitizeImageUrl } from '../lib/sanitize';
 
 export const ProductListing: React.FC = () => {
   const {
@@ -21,6 +31,7 @@ export const ProductListing: React.FC = () => {
 
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [addProductOpen, setAddProductOpen] = useState(false);
+  const [showCustomSlots, setShowCustomSlots] = useState(true);
 
   const categories = filters?.categories || [];
   const occasions = filters?.occasions || [];
@@ -115,18 +126,24 @@ export const ProductListing: React.FC = () => {
   return (
     <div className="max-w-7xl mx-auto px-4 md:px-6 py-8 flex flex-col lg:flex-row gap-8" id="product-listing-page">
       {/* LEFT SIDEBAR FILTERS (DESKTOP) */}
-      <aside className="hidden lg:block w-64 bg-brand-ivory p-6 rounded-sm border border-brand-pink shrink-0 h-fit self-start sticky top-32">
+      <motion.aside
+        variants={fadeUpVariants}
+        initial="hidden"
+        animate="visible"
+        className="hidden lg:block w-64 bg-brand-ivory p-6 rounded-sm border border-brand-pink shrink-0 h-fit self-start sticky top-32"
+      >
         <div className="flex items-center justify-between pb-4 border-b border-brand-pink/60 mb-5">
           <h2 className="font-serif font-semibold text-xl text-brand-maroon flex items-center gap-2">
             <SlidersHorizontal size={15} className="text-brand-gold" /> Filter Registry
           </h2>
           {hasActiveFilters && (
-            <button
+            <motion.button
+              whileTap={{ scale: 0.94 }}
               onClick={resetFilters}
               className="text-[11px] text-brand-rose hover:text-brand-maroon font-semibold flex items-center gap-1 hover:underline cursor-pointer"
             >
               <RefreshCw size={10} /> Clear
-            </button>
+            </motion.button>
           )}
         </div>
 
@@ -135,7 +152,7 @@ export const ProductListing: React.FC = () => {
           <h3 className="text-[11px] uppercase tracking-[0.16em] font-semibold text-brand-gold mb-3">Departments</h3>
           <div className="flex flex-col gap-2.5">
             {CATEGORIES.map(cat => (
-              <label key={cat} className="flex items-center gap-2.5 text-xs text-brand-muted hover:text-brand-maroon cursor-pointer">
+              <label key={cat} className="flex items-center gap-2.5 text-xs text-brand-muted hover:text-brand-maroon cursor-pointer transition-colors">
                 <input
                   type="checkbox"
                   checked={filters.categories.includes(cat)}
@@ -153,7 +170,7 @@ export const ProductListing: React.FC = () => {
           <h3 className="text-[11px] uppercase tracking-[0.16em] font-semibold text-brand-gold mb-3">Occasions</h3>
           <div className="flex flex-col gap-2.5">
             {OCCASIONS.map(occ => (
-              <label key={occ} className="flex items-center gap-2.5 text-xs text-brand-muted hover:text-brand-maroon cursor-pointer">
+              <label key={occ} className="flex items-center gap-2.5 text-xs text-brand-muted hover:text-brand-maroon cursor-pointer transition-colors">
                 <input
                   type="checkbox"
                   checked={filters.occasions.includes(occ)}
@@ -210,16 +227,22 @@ export const ProductListing: React.FC = () => {
             ))}
           </div>
         </div>
-      </aside>
+      </motion.aside>
 
       {/* RIGHT PRODUCT DISPLAY SECTION */}
       <section className="flex-1 flex flex-col gap-4">
         {/* QUICK OCCASION FILTER BAR */}
-        <div className="bg-brand-ivory p-3 rounded-sm border border-brand-pink flex items-center overflow-x-auto gap-2 scrollbar-none">
+        <motion.div
+          variants={fadeUpVariants}
+          initial="hidden"
+          animate="visible"
+          className="bg-brand-ivory p-3 rounded-sm border border-brand-pink flex items-center overflow-x-auto gap-2 scrollbar-none"
+        >
           <span className="text-[10px] font-semibold text-brand-gold uppercase tracking-[0.16em] shrink-0 mr-1 flex items-center gap-1.5 whitespace-nowrap">
             <Gift size={13} className="text-brand-maroon" /> Occasions:
           </span>
-          <button
+          <motion.button
+            whileTap={{ scale: 0.96 }}
             onClick={() => updateFilters({ occasions: [], categories: [], search: '' })}
             className={`px-3 py-1.5 rounded-sm text-xs font-semibold cursor-pointer transition-colors shrink-0 whitespace-nowrap border ${
               occasions.length === 0 && categories.length === 0
@@ -228,7 +251,7 @@ export const ProductListing: React.FC = () => {
             }`}
           >
             All Occasions
-          </button>
+          </motion.button>
           {[
             { label: 'Birthday', occ: 'Birthday' },
             { label: 'Friendship Day', occ: 'Friendship Day' },
@@ -236,7 +259,8 @@ export const ProductListing: React.FC = () => {
             { label: 'Compliment Gifts', occ: 'Compliment Gifts' },
             { label: 'Long Distance', occ: 'Long Distance' },
           ].map(item => (
-            <button
+            <motion.button
+              whileTap={{ scale: 0.96 }}
               key={item.occ}
               onClick={() => {
                 if (occasions.includes(item.occ) && occasions.length === 1) {
@@ -252,9 +276,10 @@ export const ProductListing: React.FC = () => {
               }`}
             >
               {item.label}
-            </button>
+            </motion.button>
           ))}
-          <button
+          <motion.button
+            whileTap={{ scale: 0.96 }}
             onClick={() => {
               if (categories.includes('Teddy Bears') && categories.length === 1) {
                 updateFilters({ categories: [] });
@@ -269,11 +294,16 @@ export const ProductListing: React.FC = () => {
             }`}
           >
             Teddy Bears
-          </button>
-        </div>
+          </motion.button>
+        </motion.div>
 
         {/* TOP STATUS BAR */}
-        <div className="bg-brand-ivory p-4 rounded-sm border border-brand-pink flex flex-col sm:flex-row items-center justify-between gap-4">
+        <motion.div
+          variants={fadeUpVariants}
+          initial="hidden"
+          animate="visible"
+          className="bg-brand-ivory p-4 rounded-sm border border-brand-pink flex flex-col sm:flex-row items-center justify-between gap-4"
+        >
           <div className="text-xs text-brand-muted">
             {search ? (
               <span>
@@ -298,7 +328,7 @@ export const ProductListing: React.FC = () => {
               <span className="text-[10px] text-brand-muted font-semibold uppercase tracking-wider">Sort:</span>
               <select
                 value={activeSort}
-                onChange={(e) => setActiveSort(e.target.value as any)}
+                onChange={(e) => setActiveSort(e.target.value as typeof activeSort)}
                 className="bg-brand-blush/70 text-brand-maroon text-xs px-3 py-1.5 rounded-sm border border-brand-pink cursor-pointer font-medium focus:outline-none focus:border-brand-gold"
               >
                 <option value="featured">Catalog Order (1 to 15...)</option>
@@ -315,86 +345,163 @@ export const ProductListing: React.FC = () => {
             <div className="flex items-center gap-1 bg-brand-blush p-0.5 rounded-sm border border-brand-pink/70">
               <button
                 onClick={() => setViewMode('grid')}
-                className={`p-1.5 rounded-sm cursor-pointer transition-colors ${viewMode === 'grid' ? 'bg-brand-ivory text-brand-maroon' : 'text-brand-muted hover:text-brand-maroon'}`}
+                className={`p-1.5 rounded-sm cursor-pointer transition-colors ${viewMode === 'grid' ? 'bg-brand-ivory text-brand-maroon shadow-xs' : 'text-brand-muted hover:text-brand-maroon'}`}
                 title="Grid View"
               >
                 <Grid size={14} />
               </button>
               <button
                 onClick={() => setViewMode('list')}
-                className={`p-1.5 rounded-sm cursor-pointer transition-colors ${viewMode === 'list' ? 'bg-brand-ivory text-brand-maroon' : 'text-brand-muted hover:text-brand-maroon'}`}
+                className={`p-1.5 rounded-sm cursor-pointer transition-colors ${viewMode === 'list' ? 'bg-brand-ivory text-brand-maroon shadow-xs' : 'text-brand-muted hover:text-brand-maroon'}`}
                 title="List View"
               >
                 <List size={14} />
               </button>
             </div>
 
+            {/* Custom Slots Toggle */}
+            <motion.button
+              type="button"
+              whileTap={{ scale: 0.97 }}
+              onClick={() => setShowCustomSlots(prev => !prev)}
+              className={`text-xs font-semibold px-3 py-1.5 rounded-sm border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                showCustomSlots
+                  ? 'bg-brand-gold-light text-brand-maroon border-brand-gold'
+                  : 'bg-brand-blush/60 text-brand-maroon border-brand-pink hover:border-brand-gold'
+              }`}
+            >
+              {showCustomSlots ? 'Hide Custom Slots' : 'Custom Slots'}
+            </motion.button>
+
             {/* Add Product Button */}
-            <button
+            <motion.button
               type="button"
               id="open-add-product-modal-button"
+              whileHover={{ scale: 1.02 }}
+              whileTap={{ scale: 0.97 }}
               onClick={() => setAddProductOpen(true)}
               className="bg-brand-maroon hover:bg-brand-wine text-brand-gold-light text-xs font-semibold px-3.5 py-1.5 rounded-sm flex items-center gap-1.5 border border-brand-gold/50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
             >
               <Plus size={14} /> Add Product
-            </button>
+            </motion.button>
 
             {/* Mobile Filters trigger */}
-            <button
+            <motion.button
+              whileTap={{ scale: 0.96 }}
               onClick={() => setMobileFiltersOpen(true)}
               className="lg:hidden flex items-center gap-1 bg-brand-blush text-brand-maroon border border-brand-pink px-3 py-1.5 rounded-sm text-xs font-semibold cursor-pointer"
             >
               <SlidersHorizontal size={12} /> Filters
-            </button>
+            </motion.button>
           </div>
-        </div>
+        </motion.div>
 
         {/* ACTIVE FILTER CHIPS */}
-        {hasActiveFilters && (
-          <div className="flex flex-wrap gap-2 items-center text-xs">
-            <span className="text-brand-muted font-semibold uppercase text-[10px] tracking-wider">Active Filters:</span>
-            {search && (
-              <span className="bg-brand-blush border border-brand-pink text-brand-maroon px-2.5 py-1 rounded-sm flex items-center gap-1.5 font-medium">
-                Search: "{search}"
-                <X size={12} className="cursor-pointer hover:text-brand-rose" onClick={() => updateFilters({ search: '' })} />
-              </span>
-            )}
-            {categories.map(cat => (
-              <span key={cat} className="bg-brand-blush border border-brand-pink text-brand-maroon px-2.5 py-1 rounded-sm flex items-center gap-1.5 font-medium">
-                {cat}
-                <X size={12} className="cursor-pointer hover:text-brand-rose" onClick={() => removeCategoryTag(cat)} />
-              </span>
-            ))}
-            {occasions.map(occ => (
-              <span key={occ} className="bg-brand-gold-light/80 border border-brand-gold/40 text-brand-maroon px-2.5 py-1 rounded-sm flex items-center gap-1.5 font-medium">
-                {occ}
-                <X size={12} className="cursor-pointer hover:text-brand-rose" onClick={() => removeOccasionTag(occ)} />
-              </span>
-            ))}
-            {priceRange[1] < 4000 && (
-              <span className="bg-brand-ivory border border-brand-pink text-brand-maroon px-2.5 py-1 rounded-sm flex items-center gap-1.5 font-mono">
-                Under ₹{priceRange[1]}
-                <X size={12} className="cursor-pointer hover:text-brand-rose" onClick={() => updateFilters({ priceRange: [priceRange[0], 4000] })} />
-              </span>
-            )}
-            {rating !== null && (
-              <span className="bg-brand-gold-light/80 border border-brand-gold/40 text-brand-maroon px-2.5 py-1 rounded-sm flex items-center gap-1.5 font-mono">
-                {rating}+ Stars
-                <X size={12} className="cursor-pointer hover:text-brand-rose" onClick={() => updateFilters({ rating: null })} />
-              </span>
-            )}
-            <button
-              onClick={resetFilters}
-              className="text-[11px] text-brand-rose hover:underline cursor-pointer font-semibold ml-1"
+        <AnimatePresence>
+          {hasActiveFilters && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={{ duration: 0.25, ease: ROYAL_EASE }}
+              className="flex flex-wrap gap-2 items-center text-xs overflow-hidden"
             >
-              Reset All
-            </button>
-          </div>
-        )}
+              <span className="text-brand-muted font-semibold uppercase text-[10px] tracking-wider">Active Filters:</span>
+              {search && (
+                <motion.span
+                  layout
+                  initial={{ opacity: 0, scale: 0.9 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.9 }}
+                  className="bg-brand-blush border border-brand-pink text-brand-maroon px-2.5 py-1 rounded-sm flex items-center gap-1.5 font-medium"
+                >
+                  Search: "{search}"
+                  <X size={12} className="cursor-pointer hover:text-brand-rose" onClick={() => updateFilters({ search: '' })} />
+                </motion.span>
+              )}
+              {categories.map(cat => (
+                <motion.span
+                  layout
+                  initial={{ opacity: 0, scale: 0.9 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.9 }}
+                  key={cat}
+                  className="bg-brand-blush border border-brand-pink text-brand-maroon px-2.5 py-1 rounded-sm flex items-center gap-1.5 font-medium"
+                >
+                  {cat}
+                  <X size={12} className="cursor-pointer hover:text-brand-rose" onClick={() => removeCategoryTag(cat)} />
+                </motion.span>
+              ))}
+              {occasions.map(occ => (
+                <motion.span
+                  layout
+                  initial={{ opacity: 0, scale: 0.9 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.9 }}
+                  key={occ}
+                  className="bg-brand-gold-light/80 border border-brand-gold/40 text-brand-maroon px-2.5 py-1 rounded-sm flex items-center gap-1.5 font-medium"
+                >
+                  {occ}
+                  <X size={12} className="cursor-pointer hover:text-brand-rose" onClick={() => removeOccasionTag(occ)} />
+                </motion.span>
+              ))}
+              {priceRange[1] < 4000 && (
+                <motion.span
+                  layout
+                  initial={{ opacity: 0, scale: 0.9 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.9 }}
+                  className="bg-brand-ivory border border-brand-pink text-brand-maroon px-2.5 py-1 rounded-sm flex items-center gap-1.5 font-mono"
+                >
+                  Under ₹{priceRange[1]}
+                  <X size={12} className="cursor-pointer hover:text-brand-rose" onClick={() => updateFilters({ priceRange: [priceRange[0], 4000] })} />
+                </motion.span>
+              )}
+              {rating !== null && (
+                <motion.span
+                  layout
+                  initial={{ opacity: 0, scale: 0.9 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.9 }}
+                  className="bg-brand-gold-light/80 border border-brand-gold/40 text-brand-maroon px-2.5 py-1 rounded-sm flex items-center gap-1.5 font-mono"
+                >
+                  {rating}+ Stars
+                  <X size={12} className="cursor-pointer hover:text-brand-rose" onClick={() => updateFilters({ rating: null })} />
+                </motion.span>
+              )}
+              <button
+                onClick={resetFilters}
+                className="text-[11px] text-brand-rose hover:underline cursor-pointer font-semibold ml-1"
+              >
+                Reset All
+              </button>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* CUSTOM PRODUCT SLOTS */}
+        <AnimatePresence>
+          {showCustomSlots && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={{ duration: 0.25, ease: ROYAL_EASE }}
+              className="overflow-hidden"
+            >
+              <CustomProductSlots compact />
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {/* PRODUCTS RENDER */}
         {products.length === 0 ? (
-          <div className="bg-brand-ivory rounded-sm p-12 border border-brand-pink text-center flex flex-col items-center justify-center gap-4">
+          <motion.div
+            variants={fadeUpVariants}
+            initial="hidden"
+            animate="visible"
+            className="bg-brand-ivory rounded-sm p-12 border border-brand-pink text-center flex flex-col items-center justify-center gap-4"
+          >
             <div className="w-14 h-14 bg-brand-blush text-brand-maroon rounded-sm flex items-center justify-center border border-brand-pink">
               <Gift size={24} />
             </div>
@@ -402,9 +509,14 @@ export const ProductListing: React.FC = () => {
             <p className="text-xs text-brand-muted max-w-sm leading-relaxed">
               New royal keepsakes will appear here once added to the catalog.
             </p>
-          </div>
+          </motion.div>
         ) : sortedProducts.length === 0 ? (
-          <div className="bg-brand-ivory rounded-sm p-12 border border-brand-pink text-center flex flex-col items-center justify-center gap-4">
+          <motion.div
+            variants={fadeUpVariants}
+            initial="hidden"
+            animate="visible"
+            className="bg-brand-ivory rounded-sm p-12 border border-brand-pink text-center flex flex-col items-center justify-center gap-4"
+          >
             <div className="w-14 h-14 bg-brand-blush text-brand-maroon rounded-sm flex items-center justify-center border border-brand-pink">
               <SlidersHorizontal size={24} />
             </div>
@@ -412,127 +524,156 @@ export const ProductListing: React.FC = () => {
             <p className="text-xs text-brand-muted max-w-sm leading-relaxed">
               No products matched your current filter combinations. Reset filters to view the complete collection.
             </p>
-            <button
+            <motion.button
+              whileTap={{ scale: 0.97 }}
               onClick={resetFilters}
               className="bg-brand-maroon hover:bg-brand-wine text-brand-cream text-xs font-semibold px-6 py-2.5 rounded-sm transition-colors cursor-pointer"
             >
               Clear All Filters
-            </button>
-          </div>
+            </motion.button>
+          </motion.div>
         ) : viewMode === 'grid' ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          <motion.div
+            key={`grid-${activeSort}-${categories.join(',')}-${occasions.join(',')}-${search}`}
+            variants={staggerGridVariants}
+            initial="hidden"
+            animate="visible"
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"
+          >
             {sortedProducts.map(product => (
               <ProductCard key={product.id} product={product} />
             ))}
-          </div>
+          </motion.div>
         ) : (
-          <div className="flex flex-col gap-4">
+          <motion.div
+            key={`list-${activeSort}-${categories.join(',')}-${occasions.join(',')}-${search}`}
+            variants={staggerGridVariants}
+            initial="hidden"
+            animate="visible"
+            className="flex flex-col gap-4"
+          >
             {sortedProducts.map(product => (
               <ListCard key={product.id} product={product} onViewProduct={viewProduct} />
             ))}
-          </div>
+          </motion.div>
         )}
       </section>
 
       {/* MOBILE FILTERS DRAWER */}
-      {mobileFiltersOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex" id="mobile-filter-drawer">
-          <div className="absolute inset-0 bg-brand-maroon/60" onClick={() => setMobileFiltersOpen(false)}></div>
+      <AnimatePresence>
+        {mobileFiltersOpen && (
+          <div className="fixed inset-0 z-50 lg:hidden flex" id="mobile-filter-drawer">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.25 }}
+              className="absolute inset-0 bg-brand-maroon/60 backdrop-blur-[2px]"
+              onClick={() => setMobileFiltersOpen(false)}
+            />
 
-          <div className="relative bg-brand-ivory w-80 max-w-full h-full p-6 flex flex-col overflow-y-auto shadow-2xl z-10 border-r border-brand-gold/40">
-            <div className="flex items-center justify-between pb-4 border-b border-brand-pink/60 mb-5">
-              <h2 className="font-serif font-semibold text-xl text-brand-maroon">Filter Registry</h2>
-              <button onClick={() => setMobileFiltersOpen(false)} className="p-1 text-brand-muted hover:text-brand-maroon">
-                <X size={20} />
-              </button>
-            </div>
-
-            <div className="mb-6">
-              <h3 className="text-[11px] uppercase tracking-[0.16em] font-semibold text-brand-gold mb-3">Departments</h3>
-              <div className="flex flex-col gap-2.5">
-                {CATEGORIES.map(cat => (
-                  <label key={cat} className="flex items-center gap-2.5 text-xs text-brand-muted hover:text-brand-maroon cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={filters.categories.includes(cat)}
-                      onChange={() => handleCategoryToggle(cat)}
-                      className="rounded-sm w-4 h-4 border-brand-pink cursor-pointer accent-brand-maroon"
-                    />
-                    <span>{cat}</span>
-                  </label>
-                ))}
+            <motion.div
+              initial={{ x: -320 }}
+              animate={{ x: 0 }}
+              exit={{ x: -320 }}
+              transition={ROYAL_SPRING}
+              className="relative bg-brand-ivory w-80 max-w-full h-full p-6 flex flex-col overflow-y-auto shadow-2xl z-10 border-r border-brand-gold/40"
+            >
+              <div className="flex items-center justify-between pb-4 border-b border-brand-pink/60 mb-5">
+                <h2 className="font-serif font-semibold text-xl text-brand-maroon">Filter Registry</h2>
+                <button onClick={() => setMobileFiltersOpen(false)} className="p-1 text-brand-muted hover:text-brand-maroon cursor-pointer">
+                  <X size={20} />
+                </button>
               </div>
-            </div>
 
-            <div className="mb-6">
-              <h3 className="text-[11px] uppercase tracking-[0.16em] font-semibold text-brand-gold mb-3">Occasions</h3>
-              <div className="flex flex-col gap-2.5">
-                {OCCASIONS.map(occ => (
-                  <label key={occ} className="flex items-center gap-2.5 text-xs text-brand-muted hover:text-brand-maroon cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={filters.occasions.includes(occ)}
-                      onChange={() => handleOccasionToggle(occ)}
-                      className="rounded-sm w-4 h-4 border-brand-pink cursor-pointer accent-brand-maroon"
-                    />
-                    <span>{occ}</span>
-                  </label>
-                ))}
-              </div>
-            </div>
-
-            <div className="mb-6 pb-6 border-b border-brand-pink/60">
-              <h3 className="text-[11px] uppercase tracking-[0.16em] font-semibold text-brand-gold mb-3">Max Price</h3>
-              <div className="flex flex-col gap-2">
-                <input
-                  type="range"
-                  min="0"
-                  max="4000"
-                  step="100"
-                  value={filters.priceRange[1]}
-                  onChange={(e) => updateFilters({ priceRange: [filters.priceRange[0], parseFloat(e.target.value)] })}
-                  className="w-full h-1.5 bg-brand-blush rounded-sm appearance-none cursor-pointer accent-brand-maroon"
-                />
-                <div className="flex justify-between items-center text-xs text-brand-muted font-mono mt-1">
-                  <span>₹0</span>
-                  <span className="text-brand-maroon font-semibold">₹{filters.priceRange[1]}</span>
+              <div className="mb-6">
+                <h3 className="text-[11px] uppercase tracking-[0.16em] font-semibold text-brand-gold mb-3">Departments</h3>
+                <div className="flex flex-col gap-2.5">
+                  {CATEGORIES.map(cat => (
+                    <label key={cat} className="flex items-center gap-2.5 text-xs text-brand-muted hover:text-brand-maroon cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={filters.categories.includes(cat)}
+                        onChange={() => handleCategoryToggle(cat)}
+                        className="rounded-sm w-4 h-4 border-brand-pink cursor-pointer accent-brand-maroon"
+                      />
+                      <span>{cat}</span>
+                    </label>
+                  ))}
                 </div>
               </div>
-            </div>
 
-            <div className="mb-8">
-              <h3 className="text-[11px] uppercase tracking-[0.16em] font-semibold text-brand-gold mb-3">Minimum Rating</h3>
-              <div className="flex flex-col gap-2">
-                {[4.5, 4.0, 3.5].map(r => (
-                  <button
-                    key={r}
-                    onClick={() => updateFilters({ rating: filters.rating === r ? null : r })}
-                    className={`flex items-center gap-1.5 text-xs text-left cursor-pointer transition-colors ${filters.rating === r ? 'text-brand-maroon font-semibold' : 'text-brand-muted'}`}
-                  >
-                    <div className="flex text-brand-gold-bright">
-                      {[...Array(5)].map((_, i) => (
-                        <Star
-                          key={i}
-                          size={13}
-                          className={i < Math.floor(r) ? 'fill-brand-gold-bright text-brand-gold-bright' : 'text-brand-pink'}
-                        />
-                      ))}
-                    </div>
-                    <span className="font-mono text-[11px]">& Up ({r})</span>
-                  </button>
-                ))}
+              <div className="mb-6">
+                <h3 className="text-[11px] uppercase tracking-[0.16em] font-semibold text-brand-gold mb-3">Occasions</h3>
+                <div className="flex flex-col gap-2.5">
+                  {OCCASIONS.map(occ => (
+                    <label key={occ} className="flex items-center gap-2.5 text-xs text-brand-muted hover:text-brand-maroon cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={filters.occasions.includes(occ)}
+                        onChange={() => handleOccasionToggle(occ)}
+                        className="rounded-sm w-4 h-4 border-brand-pink cursor-pointer accent-brand-maroon"
+                      />
+                      <span>{occ}</span>
+                    </label>
+                  ))}
+                </div>
               </div>
-            </div>
 
-            <button
-              onClick={() => setMobileFiltersOpen(false)}
-              className="bg-brand-maroon text-brand-cream font-semibold py-3 rounded-sm text-xs tracking-wider uppercase mt-auto cursor-pointer text-center"
-            >
-              Apply Filters
-            </button>
+              <div className="mb-6 pb-6 border-b border-brand-pink/60">
+                <h3 className="text-[11px] uppercase tracking-[0.16em] font-semibold text-brand-gold mb-3">Max Price</h3>
+                <div className="flex flex-col gap-2">
+                  <input
+                    type="range"
+                    min="0"
+                    max="4000"
+                    step="100"
+                    value={filters.priceRange[1]}
+                    onChange={(e) => updateFilters({ priceRange: [filters.priceRange[0], parseFloat(e.target.value)] })}
+                    className="w-full h-1.5 bg-brand-blush rounded-sm appearance-none cursor-pointer accent-brand-maroon"
+                  />
+                  <div className="flex justify-between items-center text-xs text-brand-muted font-mono mt-1">
+                    <span>₹0</span>
+                    <span className="text-brand-maroon font-semibold">₹{filters.priceRange[1]}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mb-8">
+                <h3 className="text-[11px] uppercase tracking-[0.16em] font-semibold text-brand-gold mb-3">Minimum Rating</h3>
+                <div className="flex flex-col gap-2">
+                  {[4.5, 4.0, 3.5].map(r => (
+                    <button
+                      key={r}
+                      onClick={() => updateFilters({ rating: filters.rating === r ? null : r })}
+                      className={`flex items-center gap-1.5 text-xs text-left cursor-pointer transition-colors ${filters.rating === r ? 'text-brand-maroon font-semibold' : 'text-brand-muted'}`}
+                    >
+                      <div className="flex text-brand-gold-bright">
+                        {[...Array(5)].map((_, i) => (
+                          <Star
+                            key={i}
+                            size={13}
+                            className={i < Math.floor(r) ? 'fill-brand-gold-bright text-brand-gold-bright' : 'text-brand-pink'}
+                          />
+                        ))}
+                      </div>
+                      <span className="font-mono text-[11px]">& Up ({r})</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <motion.button
+                whileTap={{ scale: 0.97 }}
+                onClick={() => setMobileFiltersOpen(false)}
+                className="bg-brand-maroon text-brand-cream font-semibold py-3 rounded-sm text-xs tracking-wider uppercase mt-auto cursor-pointer text-center"
+              >
+                Apply Filters
+              </motion.button>
+            </motion.div>
           </div>
-        </div>
-      )}
+        )}
+      </AnimatePresence>
 
       {/* Add Product Modal */}
       <AddProductModal
@@ -549,8 +690,13 @@ interface ListCardProps {
 }
 
 const ListCard: React.FC<ListCardProps> = ({ product, onViewProduct }) => {
-  const images = (Array.isArray(product?.images) && product.images.length > 0 ? product.images : [product?.image]).filter(Boolean);
-  const [activeImg, setActiveImg] = useState(images[0] || product.image);
+  const images = (Array.isArray(product?.images) && product.images.length > 0 ? product.images : [product?.image])
+    .map(img => sanitizeImageUrl(img))
+    .filter((img): img is string => Boolean(img));
+  const fallbackImg = sanitizeImageUrl(product.image) || '/favicon.ico';
+  const [activeImg, setActiveImg] = useState(images[0] || fallbackImg);
+
+  const safeProductLink = sanitizeExternalLink(product.productLink);
 
   const discountPercentage = product.discount ?? (
     product.originalPrice > product.price
@@ -565,16 +711,31 @@ const ListCard: React.FC<ListCardProps> = ({ product, onViewProduct }) => {
       : null;
 
   return (
-    <div className="bg-brand-ivory rounded-sm overflow-hidden border border-brand-pink hover:border-brand-gold p-4 flex flex-col sm:flex-row gap-5 transition-all">
+    <motion.div
+      variants={fadeUpVariants}
+      initial="hidden"
+      whileInView="visible"
+      viewport={VIEWPORT_ONCE}
+      whileHover={{ y: -3 }}
+      transition={{ duration: 0.25, ease: ROYAL_EASE }}
+      className="bg-brand-ivory rounded-sm overflow-hidden border border-brand-pink hover:border-brand-gold hover:shadow-md p-4 flex flex-col sm:flex-row gap-5 transition-colors"
+    >
       <div className="w-full sm:w-48 shrink-0 flex flex-col gap-2">
         <div className="aspect-square relative bg-[#FAF7F0] border border-brand-pink/80 rounded-sm overflow-hidden flex items-center justify-center">
-          <img
-            src={activeImg}
-            alt={product.name}
-            className="w-full h-full object-contain p-2 cursor-pointer"
-            onClick={() => onViewProduct(product.id)}
-            referrerPolicy="no-referrer"
-          />
+          <AnimatePresence mode="wait">
+            <motion.img
+              key={activeImg}
+              src={activeImg}
+              alt={product.name}
+              initial={{ opacity: 0.4, scale: 0.98 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0.4 }}
+              transition={{ duration: 0.22, ease: ROYAL_EASE }}
+              className="w-full h-full object-contain p-2 cursor-pointer"
+              onClick={() => onViewProduct(product.id)}
+              referrerPolicy="no-referrer"
+            />
+          </AnimatePresence>
           {badgeLabel && (
             <span className="absolute top-2 left-2 z-10 bg-brand-maroon text-brand-gold-light font-semibold text-[9px] uppercase tracking-[0.14em] px-2 py-0.5 rounded-sm border border-brand-gold/40">
               {badgeLabel}
@@ -652,26 +813,30 @@ const ListCard: React.FC<ListCardProps> = ({ product, onViewProduct }) => {
                 Custom Engraving
               </span>
             )}
-            {product.productLink ? (
-              <a
-                href={product.productLink}
-                target={product.productLink.startsWith('http') ? '_blank' : undefined}
-                rel="noreferrer"
+            {safeProductLink ? (
+              <motion.a
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.97 }}
+                href={safeProductLink}
+                target={safeProductLink.startsWith('http') ? '_blank' : undefined}
+                rel="noopener noreferrer"
                 className="bg-brand-maroon hover:bg-brand-wine text-brand-cream text-xs font-semibold px-4 py-2 rounded-sm transition-colors cursor-pointer"
               >
                 Shop Now
-              </a>
+              </motion.a>
             ) : (
-              <button
+              <motion.button
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.97 }}
                 onClick={() => onViewProduct(product.id)}
                 className="bg-brand-maroon hover:bg-brand-wine text-brand-cream text-xs font-semibold px-4 py-2 rounded-sm transition-colors cursor-pointer"
               >
                 View Product
-              </button>
+              </motion.button>
             )}
           </div>
         </div>
       </div>
-    </div>
+    </motion.div>
   );
 };

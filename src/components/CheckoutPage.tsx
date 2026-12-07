@@ -1,7 +1,10 @@
 import React, { useState } from 'react';
+import { motion, AnimatePresence } from 'motion/react';
 import { useApp } from '../context/AppContext';
 import { Address, Order } from '../types';
 import { ShieldCheck, Truck, CreditCard, CheckCircle2, AlertCircle, Smartphone, Banknote } from 'lucide-react';
+import { ROYAL_EASE, ROYAL_SPRING, fadeUpVariants } from '../lib/motion';
+import { sanitizeImageUrl, sanitizeText } from '../lib/sanitize';
 
 export const CheckoutPage: React.FC = () => {
   const {
@@ -38,15 +41,22 @@ export const CheckoutPage: React.FC = () => {
 
   const handleAddNewAddress = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!fullName || !streetAddress || !city || !state || !zipCode || !phone) return;
+    const safeName = sanitizeText(fullName, 100);
+    const safeStreet = sanitizeText(streetAddress, 200);
+    const safeCity = sanitizeText(city, 80);
+    const safeState = sanitizeText(state, 80);
+    const safeZip = sanitizeText(zipCode, 20);
+    const safePhone = sanitizeText(phone, 30);
+
+    if (!safeName || !safeStreet || !safeCity || !safeState || !safeZip || !safePhone) return;
 
     const newAddr: Omit<Address, 'id'> = {
-      name: fullName,
-      street: streetAddress,
-      city,
-      state,
-      zipCode,
-      phone,
+      name: safeName,
+      street: safeStreet,
+      city: safeCity,
+      state: safeState,
+      zipCode: safeZip,
+      phone: safePhone,
       isDefault: saveAsDefault
     };
 
@@ -66,18 +76,25 @@ export const CheckoutPage: React.FC = () => {
     let finalAddress = addresses.find(a => a.id === selectedAddressId);
 
     if (selectedAddressId === 'new') {
-      if (!fullName || !streetAddress || !city || !state || !zipCode || !phone) {
+      const safeName = sanitizeText(fullName, 100);
+      const safeStreet = sanitizeText(streetAddress, 200);
+      const safeCity = sanitizeText(city, 80);
+      const safeState = sanitizeText(state, 80);
+      const safeZip = sanitizeText(zipCode, 20);
+      const safePhone = sanitizeText(phone, 30);
+
+      if (!safeName || !safeStreet || !safeCity || !safeState || !safeZip || !safePhone) {
         setCheckoutError('Please complete the shipping address fields or select a saved address.');
         return;
       }
       finalAddress = {
         id: `addr-${Date.now()}`,
-        name: fullName,
-        street: streetAddress,
-        city,
-        state,
-        zipCode,
-        phone,
+        name: safeName,
+        street: safeStreet,
+        city: safeCity,
+        state: safeState,
+        zipCode: safeZip,
+        phone: safePhone,
         isDefault: false
       };
     }
@@ -87,23 +104,39 @@ export const CheckoutPage: React.FC = () => {
       return;
     }
 
+    const digitsOnly = cardNumber.replace(/\D/g, '');
+    const last4 = digitsOnly.length >= 4 ? digitsOnly.slice(-4) : '4242';
     const payMethodLabel =
       paymentMethod === 'card'
-        ? 'Visa •••• 4242'
+        ? `Card •••• ${last4}`
         : paymentMethod === 'upi'
           ? 'UPI Instant Transfer'
           : 'Cash on Delivery (COD)';
 
     const ord = placeOrder(finalAddress, payMethodLabel);
+    setCardNumber('');
+    setCardExpiry('');
+    setCardCvv('');
     setPlacedOrderDetails(ord);
   };
 
   if (placedOrderDetails) {
     return (
-      <div className="max-w-3xl mx-auto px-4 py-16 text-center" id="success-screen">
-        <div className="w-18 h-18 bg-emerald-50 text-emerald-700 rounded-sm flex items-center justify-center border border-emerald-200 mx-auto mb-6">
+      <motion.div
+        variants={fadeUpVariants}
+        initial="hidden"
+        animate="visible"
+        className="max-w-3xl mx-auto px-4 py-16 text-center"
+        id="success-screen"
+      >
+        <motion.div
+          initial={{ scale: 0.5, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          transition={ROYAL_SPRING}
+          className="w-18 h-18 bg-emerald-50 text-emerald-700 rounded-sm flex items-center justify-center border border-emerald-200 mx-auto mb-6"
+        >
           <CheckCircle2 size={36} strokeWidth={1.7} />
-        </div>
+        </motion.div>
 
         <p className="text-[11px] uppercase tracking-[0.2em] text-brand-gold font-semibold mb-1.5">
           Order Confirmed
@@ -115,7 +148,12 @@ export const CheckoutPage: React.FC = () => {
           Your order is confirmed. Our artisans are finishing your custom presentation in velvet-lined royal boxes.
         </p>
 
-        <div className="mt-8 bg-brand-ivory p-6 rounded-sm border border-brand-pink text-left max-w-xl mx-auto flex flex-col gap-4 font-sans text-xs">
+        <motion.div
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.45, delay: 0.12, ease: ROYAL_EASE }}
+          className="mt-8 bg-brand-ivory p-6 rounded-sm border border-brand-pink text-left max-w-xl mx-auto flex flex-col gap-4 font-sans text-xs shadow-sm"
+        >
           <div className="flex justify-between border-b border-brand-pink/50 pb-3">
             <div>
               <span className="text-brand-muted font-semibold uppercase text-[10px] tracking-wider">Order Number</span>
@@ -153,16 +191,18 @@ export const CheckoutPage: React.FC = () => {
               {placedOrderDetails.status}
             </span>
           </div>
-        </div>
+        </motion.div>
 
         <div className="flex gap-4 justify-center mt-10">
-          <button
+          <motion.button
+            whileTap={{ scale: 0.97 }}
             onClick={() => setPage('home')}
             className="bg-brand-ivory hover:bg-brand-blush text-brand-maroon font-semibold text-xs px-6 py-3 rounded-sm border border-brand-pink transition-colors uppercase tracking-wider cursor-pointer"
           >
             Back To Home
-          </button>
-          <button
+          </motion.button>
+          <motion.button
+            whileTap={{ scale: 0.97 }}
             onClick={() => {
               setPage('account');
               setTimeout(() => {
@@ -173,49 +213,72 @@ export const CheckoutPage: React.FC = () => {
             className="bg-brand-maroon hover:bg-brand-wine text-brand-gold-light font-semibold text-xs px-6 py-3 rounded-sm border border-brand-gold/50 transition-colors uppercase tracking-wider cursor-pointer"
           >
             View Order History
-          </button>
+          </motion.button>
         </div>
-      </div>
+      </motion.div>
     );
   }
 
   if (cart.length === 0) {
     return (
-      <div className="max-w-3xl mx-auto px-4 py-16 text-center">
+      <motion.div
+        variants={fadeUpVariants}
+        initial="hidden"
+        animate="visible"
+        className="max-w-3xl mx-auto px-4 py-16 text-center"
+      >
         <AlertCircle size={44} className="text-brand-rose mx-auto mb-4" />
         <h2 className="font-serif font-semibold text-2xl text-brand-maroon">Your Bag is Empty</h2>
         <p className="text-sm text-brand-muted mt-2 mb-6">Select at least one keepsake before proceeding to checkout.</p>
-        <button
+        <motion.button
+          whileTap={{ scale: 0.97 }}
           onClick={() => setPage('shop')}
           className="bg-brand-maroon text-brand-cream text-xs font-semibold px-6 py-2.5 rounded-sm hover:bg-brand-wine transition-colors cursor-pointer"
         >
           Browse Catalog
-        </button>
-      </div>
+        </motion.button>
+      </motion.div>
     );
   }
 
   return (
     <div className="max-w-7xl mx-auto px-4 md:px-6 py-8 font-sans" id="checkout-page-root">
-      <div className="mb-8">
+      <motion.div
+        variants={fadeUpVariants}
+        initial="hidden"
+        animate="visible"
+        className="mb-8"
+      >
         <p className="text-[11px] uppercase tracking-[0.2em] text-brand-gold font-semibold mb-1">
           FavWish Dispatch
         </p>
         <h1 className="font-serif font-semibold text-2xl md:text-3xl text-brand-maroon">
           Secure Registry Checkout
         </h1>
-      </div>
+      </motion.div>
 
-      {checkoutError && (
-        <div className="mb-6 bg-brand-blush border border-brand-rose/50 text-brand-maroon px-4 py-3 rounded-sm text-xs flex items-center gap-2">
-          <AlertCircle size={15} className="text-brand-rose shrink-0" />
-          <span>{checkoutError}</span>
-        </div>
-      )}
+      <AnimatePresence>
+        {checkoutError && (
+          <motion.div
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            className="mb-6 bg-brand-blush border border-brand-rose/50 text-brand-maroon px-4 py-3 rounded-sm text-xs flex items-center gap-2"
+          >
+            <AlertCircle size={15} className="text-brand-rose shrink-0" />
+            <span>{checkoutError}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
         {/* LEFT CONFIGURATOR */}
-        <div className="lg:col-span-8 flex flex-col gap-6">
+        <motion.div
+          variants={fadeUpVariants}
+          initial="hidden"
+          animate="visible"
+          className="lg:col-span-8 flex flex-col gap-6"
+        >
           {/* STEP 1 */}
           <div className="bg-brand-ivory rounded-sm border border-brand-pink p-6 flex flex-col gap-4">
             <h2 className="font-serif font-semibold text-xl text-brand-maroon flex items-center gap-2.5">
@@ -277,103 +340,119 @@ export const CheckoutPage: React.FC = () => {
               </label>
             </div>
 
-            {selectedAddressId === 'new' && (
-              <form onSubmit={handleAddNewAddress} className="border-t border-brand-pink/60 pt-4 flex flex-col gap-3 text-xs">
-                <h3 className="font-serif font-semibold text-brand-maroon text-sm">New Recipient Address</h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="flex flex-col gap-1">
-                    <label className="text-brand-muted font-semibold uppercase text-[10px] tracking-wider">Full Name</label>
-                    <input
-                      type="text"
-                      required
-                      value={fullName}
-                      onChange={(e) => setFullName(e.target.value)}
-                      placeholder="e.g. Juliet Capulet"
-                      className="px-3.5 py-2.5 border border-brand-pink bg-brand-cream/50 rounded-sm focus:outline-none focus:border-brand-gold"
-                    />
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    <label className="text-brand-muted font-semibold uppercase text-[10px] tracking-wider">Phone Number</label>
-                    <input
-                      type="tel"
-                      required
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      placeholder="+1 (555) 786-1212"
-                      className="px-3.5 py-2.5 border border-brand-pink bg-brand-cream/50 rounded-sm focus:outline-none focus:border-brand-gold font-mono"
-                    />
-                  </div>
-                </div>
-
-                <div className="flex flex-col gap-1">
-                  <label className="text-brand-muted font-semibold uppercase text-[10px] tracking-wider">Street Address</label>
-                  <input
-                    type="text"
-                    required
-                    value={streetAddress}
-                    onChange={(e) => setStreetAddress(e.target.value)}
-                    placeholder="e.g. 14 Rose Garden Terrace"
-                    className="px-3.5 py-2.5 border border-brand-pink bg-brand-cream/50 rounded-sm focus:outline-none focus:border-brand-gold"
-                  />
-                </div>
-
-                <div className="grid grid-cols-3 gap-3">
-                  <div className="flex flex-col gap-1">
-                    <label className="text-brand-muted font-semibold uppercase text-[10px] tracking-wider">City</label>
-                    <input
-                      type="text"
-                      required
-                      value={city}
-                      onChange={(e) => setCity(e.target.value)}
-                      placeholder="Verona"
-                      className="px-3.5 py-2.5 border border-brand-pink bg-brand-cream/50 rounded-sm focus:outline-none focus:border-brand-gold"
-                    />
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    <label className="text-brand-muted font-semibold uppercase text-[10px] tracking-wider">State</label>
-                    <input
-                      type="text"
-                      required
-                      value={state}
-                      onChange={(e) => setState(e.target.value)}
-                      placeholder="CA"
-                      className="px-3.5 py-2.5 border border-brand-pink bg-brand-cream/50 rounded-sm focus:outline-none focus:border-brand-gold"
-                    />
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    <label className="text-brand-muted font-semibold uppercase text-[10px] tracking-wider">Zip Code</label>
-                    <input
-                      type="text"
-                      required
-                      value={zipCode}
-                      onChange={(e) => setZipCode(e.target.value)}
-                      placeholder="94103"
-                      className="px-3.5 py-2.5 border border-brand-pink bg-brand-cream/50 rounded-sm focus:outline-none focus:border-brand-gold font-mono"
-                    />
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2 mt-1">
-                  <input
-                    type="checkbox"
-                    checked={saveAsDefault}
-                    onChange={(e) => setSaveAsDefault(e.target.checked)}
-                    className="rounded-sm w-4 h-4 border-brand-pink cursor-pointer accent-brand-maroon"
-                    id="save-default-check"
-                  />
-                  <label htmlFor="save-default-check" className="text-xs text-brand-muted cursor-pointer">
-                    Save this address to my Saved Profiles
-                  </label>
-                </div>
-
-                <button
-                  type="submit"
-                  className="bg-brand-maroon hover:bg-brand-wine text-brand-cream font-semibold py-2.5 px-6 rounded-sm transition-colors cursor-pointer self-start"
+            <AnimatePresence>
+              {selectedAddressId === 'new' && (
+                <motion.form
+                  initial={{ opacity: 0, height: 0 }}
+                  animate={{ opacity: 1, height: 'auto' }}
+                  exit={{ opacity: 0, height: 0 }}
+                  transition={{ duration: 0.25, ease: ROYAL_EASE }}
+                  onSubmit={handleAddNewAddress}
+                  className="border-t border-brand-pink/60 pt-4 flex flex-col gap-3 text-xs overflow-hidden"
                 >
-                  Save Address Profile
-                </button>
-              </form>
-            )}
+                  <h3 className="font-serif font-semibold text-brand-maroon text-sm">New Recipient Address</h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="flex flex-col gap-1">
+                      <label className="text-brand-muted font-semibold uppercase text-[10px] tracking-wider">Full Name</label>
+                      <input
+                        type="text"
+                        required
+                        maxLength={100}
+                        value={fullName}
+                        onChange={(e) => setFullName(e.target.value)}
+                        placeholder="e.g. Juliet Capulet"
+                        className="px-3.5 py-2.5 border border-brand-pink bg-brand-cream/50 rounded-sm focus:outline-none focus:border-brand-gold"
+                      />
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <label className="text-brand-muted font-semibold uppercase text-[10px] tracking-wider">Phone Number</label>
+                      <input
+                        type="tel"
+                        required
+                        maxLength={30}
+                        value={phone}
+                        onChange={(e) => setPhone(e.target.value)}
+                        placeholder="+1 (555) 786-1212"
+                        className="px-3.5 py-2.5 border border-brand-pink bg-brand-cream/50 rounded-sm focus:outline-none focus:border-brand-gold font-mono"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col gap-1">
+                    <label className="text-brand-muted font-semibold uppercase text-[10px] tracking-wider">Street Address</label>
+                    <input
+                      type="text"
+                      required
+                      maxLength={200}
+                      value={streetAddress}
+                      onChange={(e) => setStreetAddress(e.target.value)}
+                      placeholder="e.g. 14 Rose Garden Terrace"
+                      className="px-3.5 py-2.5 border border-brand-pink bg-brand-cream/50 rounded-sm focus:outline-none focus:border-brand-gold"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-3">
+                    <div className="flex flex-col gap-1">
+                      <label className="text-brand-muted font-semibold uppercase text-[10px] tracking-wider">City</label>
+                      <input
+                        type="text"
+                        required
+                        maxLength={80}
+                        value={city}
+                        onChange={(e) => setCity(e.target.value)}
+                        placeholder="Verona"
+                        className="px-3.5 py-2.5 border border-brand-pink bg-brand-cream/50 rounded-sm focus:outline-none focus:border-brand-gold"
+                      />
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <label className="text-brand-muted font-semibold uppercase text-[10px] tracking-wider">State</label>
+                      <input
+                        type="text"
+                        required
+                        maxLength={80}
+                        value={state}
+                        onChange={(e) => setState(e.target.value)}
+                        placeholder="CA"
+                        className="px-3.5 py-2.5 border border-brand-pink bg-brand-cream/50 rounded-sm focus:outline-none focus:border-brand-gold"
+                      />
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <label className="text-brand-muted font-semibold uppercase text-[10px] tracking-wider">Zip Code</label>
+                      <input
+                        type="text"
+                        required
+                        maxLength={20}
+                        value={zipCode}
+                        onChange={(e) => setZipCode(e.target.value)}
+                        placeholder="94103"
+                        className="px-3.5 py-2.5 border border-brand-pink bg-brand-cream/50 rounded-sm focus:outline-none focus:border-brand-gold font-mono"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 mt-1">
+                    <input
+                      type="checkbox"
+                      checked={saveAsDefault}
+                      onChange={(e) => setSaveAsDefault(e.target.checked)}
+                      className="rounded-sm w-4 h-4 border-brand-pink cursor-pointer accent-brand-maroon"
+                      id="save-default-check"
+                    />
+                    <label htmlFor="save-default-check" className="text-xs text-brand-muted cursor-pointer">
+                      Save this address to my Saved Profiles
+                    </label>
+                  </div>
+
+                  <motion.button
+                    whileTap={{ scale: 0.97 }}
+                    type="submit"
+                    className="bg-brand-maroon hover:bg-brand-wine text-brand-cream font-semibold py-2.5 px-6 rounded-sm transition-colors cursor-pointer self-start"
+                  >
+                    Save Address Profile
+                  </motion.button>
+                </motion.form>
+              )}
+            </AnimatePresence>
           </div>
 
           {/* STEP 2 */}
@@ -405,44 +484,54 @@ export const CheckoutPage: React.FC = () => {
                   </span>
                   <span className="text-brand-muted block mt-0.5">Simulated card authorization gateway</span>
 
-                  {paymentMethod === 'card' && (
-                    <div className="mt-4 grid grid-cols-3 gap-3 border-t border-brand-pink/60 pt-4">
-                      <div className="col-span-3 flex flex-col gap-1">
-                        <label className="text-[10px] text-brand-muted font-semibold uppercase">Card Number</label>
-                        <input
-                          type="text"
-                          required
-                          value={cardNumber}
-                          onChange={(e) => setCardNumber(e.target.value)}
-                          placeholder="4242 4242 4242 4242"
-                          className="px-3 py-2 border border-brand-pink bg-brand-ivory rounded-sm text-xs font-mono focus:outline-none focus:border-brand-gold"
-                        />
-                      </div>
-                      <div className="col-span-2 flex flex-col gap-1">
-                        <label className="text-[10px] text-brand-muted font-semibold uppercase">Expiry Date</label>
-                        <input
-                          type="text"
-                          required
-                          value={cardExpiry}
-                          onChange={(e) => setCardExpiry(e.target.value)}
-                          placeholder="MM/YY"
-                          className="px-3 py-2 border border-brand-pink bg-brand-ivory rounded-sm text-xs font-mono focus:outline-none focus:border-brand-gold"
-                        />
-                      </div>
-                      <div className="col-span-1 flex flex-col gap-1">
-                        <label className="text-[10px] text-brand-muted font-semibold uppercase">CVV</label>
-                        <input
-                          type="password"
-                          maxLength={3}
-                          required
-                          value={cardCvv}
-                          onChange={(e) => setCardCvv(e.target.value)}
-                          placeholder="•••"
-                          className="px-3 py-2 border border-brand-pink bg-brand-ivory rounded-sm text-xs font-mono focus:outline-none focus:border-brand-gold"
-                        />
-                      </div>
-                    </div>
-                  )}
+                  <AnimatePresence>
+                    {paymentMethod === 'card' && (
+                      <motion.div
+                        initial={{ opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: 'auto' }}
+                        exit={{ opacity: 0, height: 0 }}
+                        transition={{ duration: 0.22, ease: ROYAL_EASE }}
+                        className="mt-4 grid grid-cols-3 gap-3 border-t border-brand-pink/60 pt-4 overflow-hidden"
+                      >
+                        <div className="col-span-3 flex flex-col gap-1">
+                          <label className="text-[10px] text-brand-muted font-semibold uppercase">Card Number</label>
+                          <input
+                            type="text"
+                            maxLength={23}
+                            autoComplete="cc-number"
+                            value={cardNumber}
+                            onChange={(e) => setCardNumber(e.target.value)}
+                            placeholder="4242 4242 4242 4242"
+                            className="px-3 py-2 border border-brand-pink bg-brand-ivory rounded-sm text-xs font-mono focus:outline-none focus:border-brand-gold"
+                          />
+                        </div>
+                        <div className="col-span-2 flex flex-col gap-1">
+                          <label className="text-[10px] text-brand-muted font-semibold uppercase">Expiry Date</label>
+                          <input
+                            type="text"
+                            maxLength={7}
+                            autoComplete="cc-exp"
+                            value={cardExpiry}
+                            onChange={(e) => setCardExpiry(e.target.value)}
+                            placeholder="MM/YY"
+                            className="px-3 py-2 border border-brand-pink bg-brand-ivory rounded-sm text-xs font-mono focus:outline-none focus:border-brand-gold"
+                          />
+                        </div>
+                        <div className="col-span-1 flex flex-col gap-1">
+                          <label className="text-[10px] text-brand-muted font-semibold uppercase">CVV</label>
+                          <input
+                            type="password"
+                            maxLength={4}
+                            autoComplete="cc-csc"
+                            value={cardCvv}
+                            onChange={(e) => setCardCvv(e.target.value)}
+                            placeholder="•••"
+                            className="px-3 py-2 border border-brand-pink bg-brand-ivory rounded-sm text-xs font-mono focus:outline-none focus:border-brand-gold"
+                          />
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
                 </div>
               </label>
 
@@ -461,16 +550,24 @@ export const CheckoutPage: React.FC = () => {
                   onChange={() => setPaymentMethod('upi')}
                   className="mt-1 accent-brand-maroon w-4 h-4"
                 />
-                <div className="text-xs">
+                <div className="text-xs flex-1">
                   <span className="font-semibold text-brand-maroon text-sm flex items-center gap-1.5">
                     <Smartphone size={15} className="text-brand-gold" /> UPI (Instant Transfer)
                   </span>
                   <span className="text-brand-muted block mt-0.5">Pay with any UPI application</span>
-                  {paymentMethod === 'upi' && (
-                    <div className="mt-3 text-[11px] bg-brand-ivory border border-brand-pink text-brand-maroon p-2.5 rounded-sm font-medium leading-normal">
-                      Instant verification enabled. A simulated QR request will be generated on confirmation.
-                    </div>
-                  )}
+                  <AnimatePresence>
+                    {paymentMethod === 'upi' && (
+                      <motion.div
+                        initial={{ opacity: 0, height: 0 }}
+                        animate={{ opacity: 1, height: 'auto' }}
+                        exit={{ opacity: 0, height: 0 }}
+                        transition={{ duration: 0.2, ease: ROYAL_EASE }}
+                        className="mt-3 text-[11px] bg-brand-ivory border border-brand-pink text-brand-maroon p-2.5 rounded-sm font-medium leading-normal overflow-hidden"
+                      >
+                        Instant verification enabled. A simulated QR request will be generated on confirmation.
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
                 </div>
               </label>
 
@@ -498,28 +595,36 @@ export const CheckoutPage: React.FC = () => {
               </label>
             </div>
           </div>
-        </div>
+        </motion.div>
 
         {/* RIGHT ORDER SUMMARY */}
-        <div className="lg:col-span-4 flex flex-col gap-4">
+        <motion.div
+          variants={fadeUpVariants}
+          initial="hidden"
+          animate="visible"
+          className="lg:col-span-4 flex flex-col gap-4"
+        >
           <div className="bg-brand-ivory rounded-sm border border-brand-pink p-6 flex flex-col gap-4 text-xs font-sans">
             <h3 className="font-serif font-semibold text-lg text-brand-maroon border-b border-brand-pink/60 pb-3">
               Order Basket
             </h3>
 
             <div className="flex flex-col gap-3 max-h-56 overflow-y-auto pr-1">
-              {cart.map(item => (
-                <div key={item.id} className="flex gap-2.5 items-center justify-between pb-2.5 border-b border-brand-pink/40 last:border-0 last:pb-0">
-                  <div className="flex gap-2.5 items-center">
-                    <img src={item.product.image} alt={item.product.name} className="w-10 h-10 object-contain bg-[#FAF7F0] p-0.5 rounded-sm border border-brand-pink" />
-                    <div>
-                      <strong className="block text-brand-maroon line-clamp-1 font-serif text-sm">{item.product.name}</strong>
-                      <span className="text-[10px] text-brand-muted font-mono">Qty: {item.quantity}</span>
+              {cart.map(item => {
+                const safeThumb = sanitizeImageUrl(item.product.image) || '/favicon.ico';
+                return (
+                  <div key={item.id} className="flex gap-2.5 items-center justify-between pb-2.5 border-b border-brand-pink/40 last:border-0 last:pb-0">
+                    <div className="flex gap-2.5 items-center">
+                      <img src={safeThumb} alt={item.product.name} className="w-10 h-10 object-contain bg-[#FAF7F0] p-0.5 rounded-sm border border-brand-pink" />
+                      <div>
+                        <strong className="block text-brand-maroon line-clamp-1 font-serif text-sm">{item.product.name}</strong>
+                        <span className="text-[10px] text-brand-muted font-mono">Qty: {item.quantity}</span>
+                      </div>
                     </div>
+                    <span className="font-mono text-brand-wine font-semibold shrink-0 tabular-nums">₹{item.product.price * item.quantity}</span>
                   </div>
-                  <span className="font-mono text-brand-wine font-semibold shrink-0 tabular-nums">₹{item.product.price * item.quantity}</span>
-                </div>
-              ))}
+                );
+              })}
             </div>
 
             <hr className="border-brand-pink/60" />
@@ -552,12 +657,14 @@ export const CheckoutPage: React.FC = () => {
               <span className="text-base text-brand-maroon">₹{Math.round(total)}</span>
             </div>
 
-            <button
+            <motion.button
+              whileHover={{ scale: 1.01 }}
+              whileTap={{ scale: 0.98 }}
               onClick={handlePlaceOrderSubmit}
               className="w-full bg-brand-maroon hover:bg-brand-wine text-brand-gold-light font-semibold py-3.5 rounded-sm border border-brand-gold/50 transition-colors text-center uppercase tracking-wider mt-2 cursor-pointer"
             >
               Place Order
-            </button>
+            </motion.button>
 
             <div className="flex gap-2 items-start border-t border-brand-pink/50 pt-4 mt-1 text-[10px] text-brand-muted leading-normal">
               <ShieldCheck size={15} className="text-brand-gold shrink-0 mt-0.5" />
@@ -566,7 +673,7 @@ export const CheckoutPage: React.FC = () => {
               </span>
             </div>
           </div>
-        </div>
+        </motion.div>
       </div>
     </div>
   );

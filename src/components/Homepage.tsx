@@ -9,7 +9,6 @@ import {
   Award,
   Crown,
   Heart,
-  Compass,
   Feather,
   Users,
   Gem,
@@ -17,6 +16,16 @@ import {
   ChevronRight
 } from 'lucide-react';
 import { Product } from '../types';
+import { CustomProductSlots } from './CustomProductSlots';
+import {
+  ROYAL_EASE,
+  ROYAL_SPRING,
+  VIEWPORT_ONCE,
+  fadeUpVariants,
+  staggerGridVariants,
+  staggerCardVariants
+} from '../lib/motion';
+import { sanitizeExternalLink, sanitizeImageUrl } from '../lib/sanitize';
 
 const HERO_SLIDES = [
   {
@@ -133,7 +142,7 @@ export const Homepage: React.FC = () => {
 
   return (
     <div className="flex flex-col min-h-screen" id="homepage-root">
-      {/* 1. Storefront Regal Hero Banner Carousel */}
+      {/* 1. Storefront Regal Hero Banner Carousel with Ken Burns Parallax */}
       <section className="relative h-[440px] md:h-[520px] w-full overflow-hidden bg-brand-maroon border-b border-brand-gold/40" id="hero-carousel">
         <AnimatePresence mode="wait">
           {HERO_SLIDES.map((slide, index) => {
@@ -145,54 +154,60 @@ export const Homepage: React.FC = () => {
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                transition={{ duration: 0.55, ease: 'easeInOut' }}
+                transition={{ duration: 0.65, ease: ROYAL_EASE }}
               >
-                <div
+                <motion.div
+                  initial={{ scale: 1.07 }}
+                  animate={{ scale: 1 }}
+                  transition={{ duration: 6, ease: 'easeOut' }}
                   className="absolute inset-0 w-full h-full bg-cover bg-center"
                   style={{
                     backgroundImage: `linear-gradient(to right, rgba(44, 10, 20, 0.94) 24%, rgba(44, 10, 20, 0.80) 56%, rgba(44, 10, 20, 0.32) 100%), url(${slide.bgImage})`
                   }}
                 />
 
-                {/* Inner Ornamental Hairline Frame */}
                 <div className="hidden md:block absolute inset-4 border border-brand-gold-bright/25 pointer-events-none" />
 
-                {/* Text Content Overlay */}
                 <div className="relative max-w-7xl mx-auto w-full px-6 md:px-14 z-10 flex flex-col items-start gap-4 text-brand-cream">
                   <motion.div
                     className="flex items-center gap-3 text-[11px] uppercase font-semibold tracking-[0.22em] text-brand-gold-bright"
-                    initial={{ opacity: 0, y: -10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: 0.15 }}
+                    initial={{ opacity: 0, x: -16 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ duration: 0.5, delay: 0.12, ease: ROYAL_EASE }}
                   >
-                    <span className="w-6 h-px bg-brand-gold-bright/70" />
+                    <motion.span
+                      initial={{ scaleX: 0 }}
+                      animate={{ scaleX: 1 }}
+                      transition={{ duration: 0.5, delay: 0.2, ease: ROYAL_EASE }}
+                      className="w-6 h-px bg-brand-gold-bright/75 origin-left"
+                    />
                     <span>{slide.subtitle}</span>
                   </motion.div>
 
                   <motion.h2
                     className="font-serif text-4xl md:text-5xl lg:text-6xl font-semibold tracking-tight max-w-2xl leading-[1.08] text-brand-ivory"
                     style={{ textWrap: 'balance' }}
-                    initial={{ opacity: 0, y: 12 }}
+                    initial={{ opacity: 0, y: 18 }}
                     animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: 0.25 }}
+                    transition={{ duration: 0.55, delay: 0.22, ease: ROYAL_EASE }}
                   >
                     {slide.title}
                   </motion.h2>
 
                   <motion.p
                     className="text-sm md:text-base text-brand-cream/85 max-w-lg leading-relaxed font-sans"
-                    initial={{ opacity: 0, y: 12 }}
+                    initial={{ opacity: 0, y: 14 }}
                     animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: 0.35 }}
+                    transition={{ duration: 0.5, delay: 0.32, ease: ROYAL_EASE }}
                   >
                     {slide.description}
                   </motion.p>
 
                   <motion.p
                     className="text-xs text-brand-gold-light/95 font-medium tracking-wide flex items-center gap-2 border-t border-brand-gold-bright/30 pt-2.5"
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    transition={{ delay: 0.45 }}
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.45, delay: 0.42, ease: ROYAL_EASE }}
                   >
                     <Crown size={13} className="text-brand-gold-bright shrink-0" />
                     <span>{slide.tagline}</span>
@@ -200,10 +215,12 @@ export const Homepage: React.FC = () => {
 
                   <motion.button
                     onClick={() => handleCtaClick(slide.category)}
+                    whileHover={{ y: -2, scale: 1.02 }}
+                    whileTap={{ scale: 0.97 }}
+                    transition={ROYAL_SPRING}
                     className="mt-1 bg-brand-gold-bright hover:bg-brand-cream text-brand-maroon font-semibold text-xs md:text-sm px-7 py-3 rounded-sm transition-colors cursor-pointer tracking-wide border border-brand-gold-light/60"
-                    initial={{ opacity: 0, y: 14 }}
+                    initial={{ opacity: 0, y: 16 }}
                     animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: 0.5 }}
                   >
                     {slide.cta} →
                   </motion.button>
@@ -214,39 +231,53 @@ export const Homepage: React.FC = () => {
         </AnimatePresence>
 
         {/* Carousel Arrows */}
-        <button
+        <motion.button
+          whileHover={{ scale: 1.06 }}
+          whileTap={{ scale: 0.92 }}
           onClick={handlePrevSlide}
           aria-label="Previous slide"
           className="hidden sm:flex absolute left-4 top-1/2 -translate-y-1/2 w-9 h-9 rounded-sm bg-brand-maroon/75 border border-brand-gold-bright/40 text-brand-cream hover:bg-brand-gold-bright hover:text-brand-maroon items-center justify-center transition-colors cursor-pointer z-20"
         >
           <ArrowLeft size={16} />
-        </button>
-        <button
+        </motion.button>
+        <motion.button
+          whileHover={{ scale: 1.06 }}
+          whileTap={{ scale: 0.92 }}
           onClick={handleNextSlide}
           aria-label="Next slide"
           className="hidden sm:flex absolute right-4 top-1/2 -translate-y-1/2 w-9 h-9 rounded-sm bg-brand-maroon/75 border border-brand-gold-bright/40 text-brand-cream hover:bg-brand-gold-bright hover:text-brand-maroon items-center justify-center transition-colors cursor-pointer z-20"
         >
           <ArrowRight size={16} />
-        </button>
+        </motion.button>
 
-        {/* Carousel Indicators */}
+        {/* Smooth Sliding Carousel Indicators */}
         <div className="absolute bottom-5 left-1/2 -translate-x-1/2 flex items-center gap-2 z-20">
           {HERO_SLIDES.map((_, idx) => (
             <button
               key={idx}
               onClick={() => setCurrentSlide(idx)}
               aria-label={`Go to slide ${idx + 1}`}
-              className={`h-1.5 transition-all duration-300 cursor-pointer ${
-                idx === currentSlide ? 'bg-brand-gold-bright w-7' : 'bg-brand-cream/40 w-2.5'
-              }`}
-            />
+              className="relative h-1.5 cursor-pointer py-2 px-0.5 flex items-center"
+            >
+              <span
+                className={`block h-1.5 transition-all duration-300 ${
+                  idx === currentSlide ? 'bg-brand-gold-bright w-7' : 'bg-brand-cream/40 hover:bg-brand-cream/70 w-2.5'
+                }`}
+              />
+            </button>
           ))}
         </div>
       </section>
 
       {/* 2. Curated Collections & Occasions */}
       <section className="max-w-7xl mx-auto px-4 md:px-6 py-12 w-full" id="categories-grid">
-        <div className="text-center mb-8">
+        <motion.div
+          variants={fadeUpVariants}
+          initial="hidden"
+          whileInView="visible"
+          viewport={VIEWPORT_ONCE}
+          className="text-center mb-8"
+        >
           <p className="text-[11px] uppercase font-semibold tracking-[0.22em] text-brand-gold mb-2">
             Curated Gifting Editions
           </p>
@@ -257,27 +288,33 @@ export const Homepage: React.FC = () => {
           <p className="text-xs text-brand-muted max-w-lg mx-auto font-sans leading-relaxed">
             Explore heirloom-inspired keepsakes thoughtfully assembled for Birthdays, Friendship Day, Anniversaries, Compliment Gifts, and Long Distance surprises.
           </p>
-        </div>
+        </motion.div>
 
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-5">
-          {CATEGORY_INFOS.map((cat, index) => (
+        <motion.div
+          variants={staggerGridVariants}
+          initial="hidden"
+          whileInView="visible"
+          viewport={VIEWPORT_ONCE}
+          className="grid grid-cols-2 lg:grid-cols-4 gap-5"
+        >
+          {CATEGORY_INFOS.map((cat) => (
             <motion.div
               key={cat.name}
+              variants={staggerCardVariants}
+              whileHover={{ y: -4 }}
+              whileTap={{ scale: 0.99 }}
+              transition={ROYAL_SPRING}
               onClick={() => handleCollectionClick(cat)}
-              className="group bg-brand-ivory rounded-sm border border-brand-pink overflow-hidden hover:border-brand-gold hover:shadow-md transition-all duration-300 cursor-pointer flex flex-col"
-              whileHover={{ y: -2 }}
-              initial={{ opacity: 0, y: 12 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: index * 0.04 }}
+              className="group bg-brand-ivory rounded-sm border border-brand-pink overflow-hidden hover:border-brand-gold hover:shadow-md transition-colors duration-300 cursor-pointer flex flex-col"
             >
               <div className="h-36 overflow-hidden relative bg-brand-blush">
                 <img
                   src={cat.img}
                   alt={cat.name}
-                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                  className="w-full h-full object-cover group-hover:scale-106 transition-transform duration-500 ease-out"
                   loading="lazy"
                 />
-                <div className="absolute inset-0 bg-brand-maroon/15 group-hover:bg-transparent transition-colors" />
+                <div className="absolute inset-0 bg-brand-maroon/15 group-hover:bg-transparent transition-colors duration-300" />
                 {cat.tag && (
                   <span className="absolute top-2.5 right-2.5 bg-brand-maroon text-brand-gold-light font-semibold text-[9px] px-2 py-0.5 rounded-sm uppercase tracking-[0.14em] border border-brand-gold/40">
                     {cat.tag}
@@ -297,10 +334,17 @@ export const Homepage: React.FC = () => {
               </div>
             </motion.div>
           ))}
-        </div>
+        </motion.div>
 
-        {/* Refined Occasion Links Row */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mt-6" id="occasions-section">
+        {/* Occasion Cards Row */}
+        <motion.div
+          variants={staggerGridVariants}
+          initial="hidden"
+          whileInView="visible"
+          viewport={VIEWPORT_ONCE}
+          className="grid grid-cols-2 lg:grid-cols-4 gap-4 mt-6"
+          id="occasions-section"
+        >
           {[
             {
               label: 'Birthday Gifts',
@@ -327,15 +371,19 @@ export const Homepage: React.FC = () => {
               Icon: Feather
             }
           ].map(({ label, occ, desc, Icon }) => (
-            <button
+            <motion.button
               key={label}
+              variants={staggerCardVariants}
+              whileHover={{ y: -3 }}
+              whileTap={{ scale: 0.985 }}
+              transition={ROYAL_SPRING}
               type="button"
               onClick={() => {
                 updateFilters({ occasions: [occ], categories: [], search: '' });
                 setSearchQuery('');
                 setPage('shop');
               }}
-              className="text-left bg-brand-ivory hover:bg-brand-blush/60 rounded-sm p-5 border border-brand-pink hover:border-brand-gold transition-all cursor-pointer flex flex-col justify-between group"
+              className="text-left bg-brand-ivory hover:bg-brand-blush/60 rounded-sm p-5 border border-brand-pink hover:border-brand-gold transition-colors cursor-pointer flex flex-col justify-between group"
             >
               <div>
                 <div className="w-9 h-9 rounded-sm bg-brand-blush text-brand-maroon flex items-center justify-center mb-3 border border-brand-pink group-hover:bg-brand-maroon group-hover:text-brand-gold-bright transition-colors">
@@ -350,12 +398,15 @@ export const Homepage: React.FC = () => {
               </div>
               <div className="mt-4 pt-2.5 border-t border-brand-pink/60 flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-brand-wine group-hover:text-brand-maroon">
                 <span>Explore</span>
-                <span>→</span>
+                <span className="transition-transform duration-200 group-hover:translate-x-1">→</span>
               </div>
-            </button>
+            </motion.button>
           ))}
-        </div>
+        </motion.div>
       </section>
+
+      {/* 2B. Customised Product Slots */}
+      <CustomProductSlots />
 
       {/* 3. Catalog Grid & New Arrivals */}
       {products.length === 0 ? (
@@ -372,11 +423,17 @@ export const Homepage: React.FC = () => {
         </section>
       ) : (
         <>
-          {/* Featured Registry Catalog (Products 1 to 15) */}
+          {/* Featured Registry Catalog */}
           {productsOneToFifteen.length > 0 && (
             <section className="bg-brand-blush/60 py-14 border-y border-brand-pink/75" id="bestsellers-row">
               <div className="max-w-7xl mx-auto px-4 md:px-6 w-full">
-                <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+                <motion.div
+                  variants={fadeUpVariants}
+                  initial="hidden"
+                  whileInView="visible"
+                  viewport={VIEWPORT_ONCE}
+                  className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8"
+                >
                   <div>
                     <div className="flex items-center gap-2 text-brand-gold font-semibold text-[11px] uppercase tracking-[0.2em] mb-1.5">
                       <Award size={13} />
@@ -389,7 +446,9 @@ export const Homepage: React.FC = () => {
                       Handpicked keepsakes arranged in catalog order
                     </p>
                   </div>
-                  <button
+                  <motion.button
+                    whileHover={{ x: 2 }}
+                    whileTap={{ scale: 0.97 }}
                     onClick={() => {
                       updateFilters({ categories: [] });
                       setPage('shop');
@@ -397,25 +456,43 @@ export const Homepage: React.FC = () => {
                     className="text-xs text-brand-maroon hover:bg-brand-maroon hover:text-brand-cream font-semibold flex items-center gap-1.5 cursor-pointer bg-brand-ivory px-4 py-2 rounded-sm border border-brand-pink transition-colors w-fit whitespace-nowrap shrink-0"
                   >
                     View Full Catalog →
-                  </button>
-                </div>
+                  </motion.button>
+                </motion.div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                <motion.div
+                  variants={staggerGridVariants}
+                  initial="hidden"
+                  whileInView="visible"
+                  viewport={VIEWPORT_ONCE}
+                  className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6"
+                >
                   {productsOneToFifteen.map(product => (
                     <ProductCard key={product.id} product={product} />
                   ))}
-                </div>
+                </motion.div>
               </div>
             </section>
           )}
 
-          {/* Royal Craftsmanship & Coupon Banner */}
+          {/* Royal Craftsmanship Banner */}
           <section className="w-full bg-brand-maroon text-brand-cream py-14 relative overflow-hidden border-b border-brand-gold/40" id="countdown-banner">
-            <div className="max-w-4xl mx-auto px-4 relative z-10">
+            <motion.div
+              variants={fadeUpVariants}
+              initial="hidden"
+              whileInView="visible"
+              viewport={VIEWPORT_ONCE}
+              className="max-w-4xl mx-auto px-4 relative z-10"
+            >
               <div className="border border-brand-gold-bright/35 px-6 py-10 md:px-12 text-center flex flex-col items-center gap-4 bg-brand-wine/35">
-                <div className="w-12 h-12 rounded-sm bg-brand-maroon flex items-center justify-center border border-brand-gold-bright/60">
+                <motion.div
+                  initial={{ scale: 0.85, opacity: 0 }}
+                  whileInView={{ scale: 1, opacity: 1 }}
+                  viewport={VIEWPORT_ONCE}
+                  transition={{ duration: 0.5, ease: ROYAL_EASE }}
+                  className="w-12 h-12 rounded-sm bg-brand-maroon flex items-center justify-center border border-brand-gold-bright/60"
+                >
                   <Crown size={22} className="text-brand-gold-bright" strokeWidth={1.6} />
-                </div>
+                </motion.div>
                 <p className="text-[11px] uppercase tracking-[0.22em] text-brand-gold-bright font-semibold">
                   Bespoke Presentation
                 </p>
@@ -432,23 +509,32 @@ export const Homepage: React.FC = () => {
                   </span>
                   <span className="text-brand-cream/80">for 20% off with complimentary velvet packaging</span>
                 </div>
-                <button
+                <motion.button
+                  whileHover={{ y: -2, scale: 1.02 }}
+                  whileTap={{ scale: 0.97 }}
+                  transition={ROYAL_SPRING}
                   onClick={() => {
-                    updateFilters({ categories: [] });
-                    setPage('shop');
+                    const el = document.getElementById('custom-slots-section');
+                    if (el) el.scrollIntoView({ behavior: 'smooth' });
                   }}
                   className="mt-2 bg-brand-gold-bright hover:bg-brand-ivory text-brand-maroon text-xs font-semibold px-7 py-3 rounded-sm transition-colors cursor-pointer uppercase tracking-wider"
                 >
-                  Create Your Custom Gift
-                </button>
+                  Configure Custom Slots
+                </motion.button>
               </div>
-            </div>
+            </motion.div>
           </section>
 
           {/* Fresh New Arrivals */}
           {newArrivals.length > 0 && (
             <section className="max-w-7xl mx-auto px-4 md:px-6 py-14 w-full" id="new-arrivals-row">
-              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
+              <motion.div
+                variants={fadeUpVariants}
+                initial="hidden"
+                whileInView="visible"
+                viewport={VIEWPORT_ONCE}
+                className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8"
+              >
                 <div>
                   <p className="text-brand-gold font-semibold text-[11px] uppercase tracking-[0.2em] mb-1">
                     Newly Unveiled Tokens
@@ -457,7 +543,9 @@ export const Homepage: React.FC = () => {
                     Fresh New Arrivals
                   </h2>
                 </div>
-                <button
+                <motion.button
+                  whileHover={{ x: 2 }}
+                  whileTap={{ scale: 0.97 }}
                   onClick={() => {
                     updateFilters({ categories: [] });
                     setPage('shop');
@@ -465,14 +553,20 @@ export const Homepage: React.FC = () => {
                   className="text-xs text-brand-maroon hover:bg-brand-maroon hover:text-brand-cream font-semibold flex items-center gap-1 cursor-pointer bg-brand-ivory px-4 py-2 rounded-sm border border-brand-pink transition-colors w-fit whitespace-nowrap shrink-0"
                 >
                   Explore What's New →
-                </button>
-              </div>
+                </motion.button>
+              </motion.div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+              <motion.div
+                variants={staggerGridVariants}
+                initial="hidden"
+                whileInView="visible"
+                viewport={VIEWPORT_ONCE}
+                className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6"
+              >
                 {newArrivals.slice(0, 4).map(product => (
                   <ProductCard key={product.id} product={product} />
                 ))}
-              </div>
+              </motion.div>
             </section>
           )}
         </>
@@ -481,7 +575,13 @@ export const Homepage: React.FC = () => {
       {/* 4. Patron Testimonials */}
       <section className="bg-brand-blush/50 border-t border-brand-pink/75 py-14" id="testimonials">
         <div className="max-w-7xl mx-auto px-4 md:px-6 w-full">
-          <div className="text-center mb-10">
+          <motion.div
+            variants={fadeUpVariants}
+            initial="hidden"
+            whileInView="visible"
+            viewport={VIEWPORT_ONCE}
+            className="text-center mb-10"
+          >
             <p className="text-brand-gold font-semibold text-[11px] uppercase tracking-[0.2em]">
               Patron Chronicles
             </p>
@@ -492,13 +592,22 @@ export const Homepage: React.FC = () => {
             <p className="text-xs text-brand-muted max-w-md mx-auto font-sans">
               Reflections from couples, friends, and families celebrating their defining moments with FavWish.
             </p>
-          </div>
+          </motion.div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <motion.div
+            variants={staggerGridVariants}
+            initial="hidden"
+            whileInView="visible"
+            viewport={VIEWPORT_ONCE}
+            className="grid grid-cols-1 md:grid-cols-3 gap-6"
+          >
             {REVIEWS_TESTIMONIALS.map((t) => (
-              <div
+              <motion.div
                 key={t.id}
-                className="bg-brand-ivory p-6 rounded-sm border border-brand-pink flex flex-col gap-4 justify-between"
+                variants={staggerCardVariants}
+                whileHover={{ y: -3 }}
+                transition={ROYAL_SPRING}
+                className="bg-brand-ivory p-6 rounded-sm border border-brand-pink hover:border-brand-gold transition-colors flex flex-col gap-4 justify-between"
               >
                 <div className="flex gap-1 text-brand-gold-bright">
                   {[...Array(t.rating)].map((_, i) => (
@@ -521,23 +630,28 @@ export const Homepage: React.FC = () => {
                     </span>
                   </div>
                 </div>
-              </div>
+              </motion.div>
             ))}
-          </div>
+          </motion.div>
         </div>
       </section>
     </div>
   );
 };
 
-// Royal ProductCard Component
+// Dynamic Animated & Security-Hardened Royal ProductCard
 export const ProductCard: React.FC<{ product: Product }> = ({ product }) => {
   const { viewProduct, toggleWishlist, isInWishlist } = useApp();
   const liked = isInWishlist(product.id);
 
-  const images = (Array.isArray(product?.images) && product.images.length > 0 ? product.images : [product?.image]).filter(Boolean);
-  const [activeIdx, setActiveIdx] = useState(0);
+  const images = (Array.isArray(product?.images) && product.images.length > 0 ? product.images : [product?.image])
+    .map((u) => sanitizeImageUrl(u))
+    .filter((u): u is string => Boolean(u));
+  const fallbackImage = sanitizeImageUrl(product?.image) || '/curated_gift_package.jpg';
+  const safeImages = images.length > 0 ? images : [fallbackImage];
+  const safeExternalLink = sanitizeExternalLink(product.productLink);
 
+  const [activeIdx, setActiveIdx] = useState(0);
   const [touchStartX, setTouchStartX] = useState<number | null>(null);
   const [touchEndX, setTouchEndX] = useState<number | null>(null);
 
@@ -551,9 +665,9 @@ export const ProductCard: React.FC<{ product: Product }> = ({ product }) => {
     if (touchStartX === null || touchEndX === null) return;
     const distance = touchStartX - touchEndX;
     if (distance > 35) {
-      setActiveIdx((prev) => (prev + 1) % images.length);
+      setActiveIdx((prev) => (prev + 1) % safeImages.length);
     } else if (distance < -35) {
-      setActiveIdx((prev) => (prev - 1 + images.length) % images.length);
+      setActiveIdx((prev) => (prev - 1 + safeImages.length) % safeImages.length);
     }
     setTouchStartX(null);
     setTouchEndX(null);
@@ -565,7 +679,6 @@ export const ProductCard: React.FC<{ product: Product }> = ({ product }) => {
       : 0
   );
 
-  // Single disciplined status tag per card
   const primaryTag = product.bestSeller
     ? 'Bestseller'
     : product.newArrival
@@ -575,11 +688,13 @@ export const ProductCard: React.FC<{ product: Product }> = ({ product }) => {
         : null;
 
   return (
-    <div
-      className="group bg-brand-ivory rounded-sm overflow-hidden border border-brand-pink hover:border-brand-gold hover:-translate-y-0.5 hover:shadow-md transition-all duration-300 flex flex-col justify-between"
+    <motion.div
+      variants={staggerCardVariants}
+      whileHover={{ y: -4 }}
+      transition={ROYAL_SPRING}
+      className="group bg-brand-ivory rounded-sm overflow-hidden border border-brand-pink hover:border-brand-gold hover:shadow-md transition-colors duration-300 flex flex-col justify-between"
       id={`product-card-${product.id}`}
     >
-      {/* Product Image Stage */}
       <div className="flex flex-col bg-brand-cream/60">
         <div
           className="relative overflow-hidden aspect-square bg-[#FAF7F0] flex items-center justify-center select-none border-b border-brand-pink/50"
@@ -594,7 +709,10 @@ export const ProductCard: React.FC<{ product: Product }> = ({ product }) => {
           )}
 
           {/* Wishlist Toggle */}
-          <button
+          <motion.button
+            whileTap={{ scale: 0.78 }}
+            whileHover={{ scale: 1.08 }}
+            transition={ROYAL_SPRING}
             onClick={(e) => {
               e.stopPropagation();
               toggleWishlist(product);
@@ -603,48 +721,57 @@ export const ProductCard: React.FC<{ product: Product }> = ({ product }) => {
             className="absolute top-2.5 right-2.5 z-10 p-1.5 rounded-sm bg-brand-ivory/90 hover:bg-brand-ivory text-brand-muted hover:text-brand-rose border border-brand-pink/60 transition-colors cursor-pointer"
           >
             <Heart size={14} className={liked ? 'fill-brand-rose text-brand-rose' : ''} />
-          </button>
+          </motion.button>
 
           {/* Image Navigation Arrows */}
-          {images.length > 1 && (
+          {safeImages.length > 1 && (
             <>
-              <button
+              <motion.button
+                whileTap={{ scale: 0.88 }}
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
-                  setActiveIdx((prev) => (prev - 1 + images.length) % images.length);
+                  setActiveIdx((prev) => (prev - 1 + safeImages.length) % safeImages.length);
                 }}
                 aria-label="Previous image"
                 className="absolute left-1.5 top-1/2 -translate-y-1/2 z-10 w-7 h-7 rounded-sm bg-brand-ivory/90 hover:bg-brand-maroon text-brand-maroon hover:text-brand-cream border border-brand-pink flex items-center justify-center transition-colors cursor-pointer opacity-80 hover:opacity-100"
               >
                 <ChevronLeft size={15} />
-              </button>
-              <button
+              </motion.button>
+              <motion.button
+                whileTap={{ scale: 0.88 }}
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
-                  setActiveIdx((prev) => (prev + 1) % images.length);
+                  setActiveIdx((prev) => (prev + 1) % safeImages.length);
                 }}
                 aria-label="Next image"
                 className="absolute right-1.5 top-1/2 -translate-y-1/2 z-10 w-7 h-7 rounded-sm bg-brand-ivory/90 hover:bg-brand-maroon text-brand-maroon hover:text-brand-cream border border-brand-pink flex items-center justify-center transition-colors cursor-pointer opacity-80 hover:opacity-100"
               >
                 <ChevronRight size={15} />
-              </button>
+              </motion.button>
               <div className="absolute bottom-2 right-2 z-10 bg-brand-maroon/80 text-brand-cream text-[9px] font-mono px-1.5 py-0.5 rounded-sm font-medium">
-                {activeIdx + 1}/{images.length}
+                {activeIdx + 1}/{safeImages.length}
               </div>
             </>
           )}
 
-          {/* Main Image */}
-          <img
-            src={images[activeIdx] || product.image}
-            alt={`${product.name} - View ${activeIdx + 1}`}
-            className="w-full h-full object-contain p-3 group-hover:scale-103 transition-transform duration-300 cursor-pointer"
-            onClick={() => viewProduct(product.id)}
-            loading="lazy"
-            referrerPolicy="no-referrer"
-          />
+          {/* Crossfading Main Image */}
+          <AnimatePresence mode="wait">
+            <motion.img
+              key={safeImages[activeIdx]}
+              src={safeImages[activeIdx]}
+              alt={`${product.name} - View ${activeIdx + 1}`}
+              initial={{ opacity: 0.35, scale: 0.985 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0.35 }}
+              transition={{ duration: 0.22, ease: ROYAL_EASE }}
+              className="w-full h-full object-contain p-3 group-hover:scale-103 transition-transform duration-300 cursor-pointer"
+              onClick={() => viewProduct(product.id)}
+              loading="lazy"
+              referrerPolicy="no-referrer"
+            />
+          </AnimatePresence>
 
           {product.engravingAvailable && (
             <div className="absolute bottom-0 inset-x-0 bg-brand-maroon/85 py-1 px-2 text-center">
@@ -656,12 +783,12 @@ export const ProductCard: React.FC<{ product: Product }> = ({ product }) => {
         </div>
 
         {/* Thumbnails Row */}
-        {images.length > 1 && (
+        {safeImages.length > 1 && (
           <div
             className="flex items-center gap-1.5 px-2.5 py-1.5 overflow-x-auto scrollbar-thin bg-brand-cream border-b border-brand-pink/50"
             onClick={(e) => e.stopPropagation()}
           >
-            {images.map((img, idx) => (
+            {safeImages.map((img, idx) => (
               <button
                 key={idx}
                 type="button"
@@ -742,26 +869,28 @@ export const ProductCard: React.FC<{ product: Product }> = ({ product }) => {
             )}
           </div>
 
-          {product.productLink ? (
-            <a
-              href={product.productLink}
-              target={product.productLink.startsWith('http') ? '_blank' : undefined}
-              rel="noreferrer"
+          {safeExternalLink ? (
+            <motion.a
+              whileTap={{ scale: 0.98 }}
+              href={safeExternalLink}
+              target={safeExternalLink.startsWith('http') ? '_blank' : undefined}
+              rel="noopener noreferrer"
               onClick={(e) => e.stopPropagation()}
               className="w-full block bg-brand-blush hover:bg-brand-maroon text-brand-maroon hover:text-brand-cream font-semibold text-xs py-2.5 rounded-sm border border-brand-pink hover:border-brand-maroon transition-colors cursor-pointer text-center tracking-wide"
             >
               Shop Now
-            </a>
+            </motion.a>
           ) : (
-            <button
+            <motion.button
+              whileTap={{ scale: 0.98 }}
               onClick={() => viewProduct(product.id)}
               className="w-full bg-brand-blush hover:bg-brand-maroon text-brand-maroon hover:text-brand-cream font-semibold text-xs py-2.5 rounded-sm border border-brand-pink hover:border-brand-maroon transition-colors cursor-pointer text-center tracking-wide"
             >
               View Product
-            </button>
+            </motion.button>
           )}
         </div>
       </div>
-    </div>
+    </motion.div>
   );
 };
