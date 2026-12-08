@@ -3,8 +3,8 @@ import { useApp } from '../context/AppContext';
 import { ShoppingBag, Search, User, Gift, Menu, X, ChevronDown, Crown, Plus } from 'lucide-react';
 import { CATEGORIES } from '../data/products';
 import { AddProductModal } from './AddProductModal';
-import { motion, AnimatePresence } from 'motion/react';
-import { ROYAL_EASE, ROYAL_SPRING } from '../lib/motion';
+import { motion, AnimatePresence, useScroll, useSpring } from 'motion/react';
+import { ROYAL_EASE, ROYAL_SPRING, ROYAL_SCROLL_SPRING } from '../lib/motion';
 
 export const Header: React.FC = () => {
   const {
@@ -24,6 +24,9 @@ export const Header: React.FC = () => {
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+
+  const { scrollYProgress } = useScroll();
+  const smoothScrollProgress = useSpring(scrollYProgress, ROYAL_SCROLL_SPRING);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 12);
@@ -479,6 +482,13 @@ export const Header: React.FC = () => {
       <AddProductModal
         isOpen={isAddModalOpen}
         onClose={() => setIsAddModalOpen(false)}
+      />
+
+      {/* Scroll Progress Gold Hairline */}
+      <motion.div
+        aria-hidden="true"
+        style={{ scaleX: smoothScrollProgress }}
+        className="h-[2px] w-full bg-gradient-to-r from-brand-maroon via-brand-gold-bright to-brand-gold origin-left pointer-events-none"
       />
     </header>
   );

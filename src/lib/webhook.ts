@@ -26,7 +26,8 @@ export interface AddProductPayload {
  */
 export async function sendProductToN8nWebhook(
   productData: AddProductPayload | Partial<Product>,
-  authToken?: string
+  authToken?: string,
+  adminSessionToken?: string | null
 ): Promise<{
   success: boolean;
   status: number;
@@ -51,6 +52,7 @@ export async function sendProductToN8nWebhook(
       headers: {
         'Content-Type': 'application/json',
         ...(firebaseIdToken ? { Authorization: `Bearer ${firebaseIdToken}` } : {}),
+        ...(adminSessionToken ? { 'X-Admin-Token': adminSessionToken } : {}),
         ...(authToken ? { 'x-auth-token': authToken } : {}),
       },
       body: JSON.stringify(productData),

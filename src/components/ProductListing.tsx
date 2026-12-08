@@ -26,12 +26,19 @@ export const ProductListing: React.FC = () => {
     resetFilters,
     setActiveSort,
     setViewMode,
-    viewProduct
+    viewProduct,
+    customSlots,
+    isAdmin
   } = useApp();
 
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [addProductOpen, setAddProductOpen] = useState(false);
   const [showCustomSlots, setShowCustomSlots] = useState(true);
+
+  const filledCustomSlotsCount = (customSlots || []).filter((s) =>
+    Boolean(s.productId && (products || []).some((p) => p.id === s.productId))
+  ).length;
+  const canShowCustomSlots = isAdmin || filledCustomSlotsCount > 0;
 
   const categories = filters?.categories || [];
   const occasions = filters?.occasions || [];
@@ -360,30 +367,34 @@ export const ProductListing: React.FC = () => {
             </div>
 
             {/* Custom Slots Toggle */}
-            <motion.button
-              type="button"
-              whileTap={{ scale: 0.97 }}
-              onClick={() => setShowCustomSlots(prev => !prev)}
-              className={`text-xs font-semibold px-3 py-1.5 rounded-sm border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                showCustomSlots
-                  ? 'bg-brand-gold-light text-brand-maroon border-brand-gold'
-                  : 'bg-brand-blush/60 text-brand-maroon border-brand-pink hover:border-brand-gold'
-              }`}
-            >
-              {showCustomSlots ? 'Hide Custom Slots' : 'Custom Slots'}
-            </motion.button>
+            {canShowCustomSlots && (
+              <motion.button
+                type="button"
+                whileTap={{ scale: 0.97 }}
+                onClick={() => setShowCustomSlots(prev => !prev)}
+                className={`text-xs font-semibold px-3 py-1.5 rounded-sm border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
+                  showCustomSlots
+                    ? 'bg-brand-gold-light text-brand-maroon border-brand-gold'
+                    : 'bg-brand-blush/60 text-brand-maroon border-brand-pink hover:border-brand-gold'
+                }`}
+              >
+                {showCustomSlots ? 'Hide Custom Slots' : 'Custom Slots'}
+              </motion.button>
+            )}
 
-            {/* Add Product Button */}
-            <motion.button
-              type="button"
-              id="open-add-product-modal-button"
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.97 }}
-              onClick={() => setAddProductOpen(true)}
-              className="bg-brand-maroon hover:bg-brand-wine text-brand-gold-light text-xs font-semibold px-3.5 py-1.5 rounded-sm flex items-center gap-1.5 border border-brand-gold/50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <Plus size={14} /> Add Product
-            </motion.button>
+            {/* Add Product Button (Admin Only) */}
+            {isAdmin && (
+              <motion.button
+                type="button"
+                id="open-add-product-modal-button"
+                whileHover={{ scale: 1.02 }}
+                whileTap={{ scale: 0.97 }}
+                onClick={() => setAddProductOpen(true)}
+                className="bg-brand-maroon hover:bg-brand-wine text-brand-gold-light text-xs font-semibold px-3.5 py-1.5 rounded-sm flex items-center gap-1.5 border border-brand-gold/50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <Plus size={14} /> Add Product
+              </motion.button>
+            )}
 
             {/* Mobile Filters trigger */}
             <motion.button
@@ -481,7 +492,7 @@ export const ProductListing: React.FC = () => {
 
         {/* CUSTOM PRODUCT SLOTS */}
         <AnimatePresence>
-          {showCustomSlots && (
+          {canShowCustomSlots && showCustomSlots && (
             <motion.div
               initial={{ opacity: 0, height: 0 }}
               animate={{ opacity: 1, height: 'auto' }}
@@ -675,11 +686,13 @@ export const ProductListing: React.FC = () => {
         )}
       </AnimatePresence>
 
-      {/* Add Product Modal */}
-      <AddProductModal
-        isOpen={addProductOpen}
-        onClose={() => setAddProductOpen(false)}
-      />
+      {/* Add Product Modal (Admin Only) */}
+      {isAdmin && (
+        <AddProductModal
+          isOpen={addProductOpen}
+          onClose={() => setAddProductOpen(false)}
+        />
+      )}
     </div>
   );
 };

@@ -113,7 +113,7 @@ export const CustomProductSlots: React.FC<CustomProductSlotsProps> = ({ compact 
                     openSlotForCreate(slot);
                   }
                 }}
-                className="group bg-brand-ivory/90 hover:bg-brand-blush/50 rounded-sm border border-dashed border-brand-gold/70 hover:border-brand-maroon p-6 flex flex-col justify-between min-h-[300px] transition-colors cursor-pointer"
+                className="group relative z-10 bg-brand-ivory/95 hover:bg-brand-blush/70 rounded-sm border border-dashed border-brand-gold/70 hover:border-brand-maroon p-6 flex flex-col justify-between min-h-[300px] shadow-[0_12px_28px_-16px_rgba(74,14,30,0.16)] hover:shadow-[0_18px_36px_-16px_rgba(74,14,30,0.24)] transition-all cursor-pointer"
               >
                 <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-[0.16em] text-brand-gold">
                   <span>{slot.label}</span>
@@ -155,10 +155,10 @@ export const CustomProductSlots: React.FC<CustomProductSlotsProps> = ({ compact 
             <motion.div
               key={slot.slotId}
               variants={staggerCardVariants}
-              whileHover={{ y: -3 }}
+              whileHover={{ y: -4 }}
               transition={ROYAL_SPRING}
               id={`custom-slot-${slot.slotId}`}
-              className="group bg-brand-ivory rounded-sm border border-brand-pink hover:border-brand-gold hover:shadow-md transition-colors flex flex-col justify-between overflow-hidden"
+              className="group relative z-10 bg-brand-ivory rounded-sm border border-brand-pink hover:border-brand-gold shadow-[0_12px_28px_-16px_rgba(74,14,30,0.16)] hover:shadow-[0_18px_36px_-16px_rgba(74,14,30,0.25)] transition-all flex flex-col justify-between overflow-hidden"
             >
               <div>
                 <div

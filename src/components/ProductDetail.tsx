@@ -11,6 +11,7 @@ import {
   staggerGridVariants,
 } from '../lib/motion';
 import { sanitizeImageUrl, sanitizeText } from '../lib/sanitize';
+import { auth } from '../lib/firebase';
 
 const ALLOWED_IMAGE_TYPES = new Set([
   'image/jpeg',
@@ -30,7 +31,9 @@ export const ProductDetail: React.FC = () => {
     toggleWishlist,
     isInWishlist,
     setPage,
-    updateProductImages
+    updateProductImages,
+    isAdmin,
+    adminToken
   } = useApp();
 
   const product = products.find(p => p.id === selectedProductId);
@@ -116,6 +119,7 @@ export const ProductDetail: React.FC = () => {
   const [uploadNotice, setUploadNotice] = useState<{ type: 'ok' | 'error'; text: string } | null>(null);
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (!isAdmin) return;
     const files = e.target.files;
     if (!files || files.length === 0) return;
 
@@ -165,12 +169,22 @@ export const ProductDetail: React.FC = () => {
         return;
       }
 
-      setActiveImage(safePreviewUrls[0]);
-      updateProductImages(product.id, safePreviewUrls);
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (auth.currentUser) {
+        try {
+          const idToken = await auth.currentUser.getIdToken();
+          if (idToken) headers['Authorization'] = `Bearer ${idToken}`;
+        } catch {
+          // Fall back to adminToken if present
+        }
+      }
+      if (adminToken) {
+        headers['X-Admin-Token'] = adminToken;
+      }
 
       const res = await fetch('/api/upload-product-images', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           productId: product.id,
           images: encodedFiles
@@ -184,17 +198,20 @@ export const ProductDetail: React.FC = () => {
               .map((u: unknown) => sanitizeImageUrl(u, { allowDataImage: false }))
               .filter((u: string | undefined): u is string => Boolean(u))
           : [];
-        if (savedUrls.length > 0) {
-          updateProductImages(product.id, savedUrls);
-          setActiveImage(savedUrls[0]);
-        }
+        const finalUrls = savedUrls.length > 0 ? savedUrls : safePreviewUrls;
+        updateProductImages(product.id, finalUrls);
+        setActiveImage(finalUrls[0]);
         setUploadNotice({ type: 'ok', text: 'Photos saved and applied successfully.' });
       } else {
-        setUploadNotice({ type: 'ok', text: 'Photos applied to current view.' });
+        const errData = await res.json().catch(() => null);
+        setUploadNotice({
+          type: 'error',
+          text: errData?.error || 'Store Admin authentication is required to upload photos.'
+        });
       }
     } catch (err) {
       console.warn('Image upload notice:', err);
-      setUploadNotice({ type: 'ok', text: 'Photos loaded in preview.' });
+      setUploadNotice({ type: 'error', text: 'Could not upload photos to the server.' });
     } finally {
       setIsUploading(false);
       setTimeout(() => setUploadNotice(null), 5000);
@@ -361,51 +378,53 @@ export const ProductDetail: React.FC = () => {
             </div>
           )}
 
-          {/* Direct Photo Uploader Control */}
-          <div className="mt-1 pt-3 border-t border-brand-pink/60 flex flex-col items-center">
-            <input
-              type="file"
-              ref={fileInputRef}
-              onChange={handleFileChange}
-              multiple
-              accept="image/jpeg,image/png,image/webp,image/gif"
-              className="hidden"
-              id="upload-real-photos-file-input"
-            />
-            <motion.button
-              whileTap={{ scale: 0.98 }}
-              type="button"
-              id="upload-real-photos-button"
-              onClick={() => fileInputRef.current?.click()}
-              disabled={isUploading}
-              className="w-full py-2.5 px-3 rounded-sm border border-dashed border-brand-gold hover:border-brand-maroon bg-brand-blush/50 hover:bg-brand-blush text-brand-maroon text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
-            >
-              <Camera size={15} className="text-brand-gold" />
-              {isUploading ? 'Saving photos...' : 'Upload / Replace with Real Photos'}
-            </motion.button>
-            <AnimatePresence>
-              {uploadNotice && (
-                <motion.p
-                  initial={{ opacity: 0, y: -4 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0 }}
-                  className={`text-[11px] font-medium mt-1.5 flex items-center gap-1 ${
-                    uploadNotice.type === 'error' ? 'text-brand-rose' : 'text-emerald-800'
-                  }`}
-                >
-                  {uploadNotice.type === 'error' ? (
-                    <AlertCircle size={13} className="text-brand-rose" />
-                  ) : (
-                    <Check size={13} className="text-emerald-700" />
-                  )}
-                  {uploadNotice.text}
-                </motion.p>
-              )}
-            </AnimatePresence>
-            <span className="text-[11px] text-brand-muted text-center mt-1.5">
-              JPEG, PNG, WebP, or GIF up to 5 MB each.
-            </span>
-          </div>
+          {/* Direct Photo Uploader Control (Admin Only) */}
+          {isAdmin && (
+            <div className="mt-1 pt-3 border-t border-brand-pink/60 flex flex-col items-center">
+              <input
+                type="file"
+                ref={fileInputRef}
+                onChange={handleFileChange}
+                multiple
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                className="hidden"
+                id="upload-real-photos-file-input"
+              />
+              <motion.button
+                whileTap={{ scale: 0.98 }}
+                type="button"
+                id="upload-real-photos-button"
+                onClick={() => fileInputRef.current?.click()}
+                disabled={isUploading}
+                className="w-full py-2.5 px-3 rounded-sm border border-dashed border-brand-gold hover:border-brand-maroon bg-brand-blush/50 hover:bg-brand-blush text-brand-maroon text-xs font-semibold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+              >
+                <Camera size={15} className="text-brand-gold" />
+                {isUploading ? 'Saving photos...' : 'Upload / Replace with Real Photos'}
+              </motion.button>
+              <AnimatePresence>
+                {uploadNotice && (
+                  <motion.p
+                    initial={{ opacity: 0, y: -4 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0 }}
+                    className={`text-[11px] font-medium mt-1.5 flex items-center gap-1 ${
+                      uploadNotice.type === 'error' ? 'text-brand-rose' : 'text-emerald-800'
+                    }`}
+                  >
+                    {uploadNotice.type === 'error' ? (
+                      <AlertCircle size={13} className="text-brand-rose" />
+                    ) : (
+                      <Check size={13} className="text-emerald-700" />
+                    )}
+                    {uploadNotice.text}
+                  </motion.p>
+                )}
+              </AnimatePresence>
+              <span className="text-[11px] text-brand-muted text-center mt-1.5">
+                JPEG, PNG, WebP, or GIF up to 5 MB each.
+              </span>
+            </div>
+          )}
         </motion.div>
 
         {/* Purchase & Personalization Column */}

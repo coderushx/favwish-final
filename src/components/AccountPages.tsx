@@ -26,7 +26,13 @@ export const AccountPages: React.FC = () => {
     addToCart,
     viewProduct,
     setPage,
-    clearOrders
+    clearOrders,
+    isAdmin,
+    adminPasscodeConfigured,
+    adminPasscodeClaimed,
+    claimAdminPasscode,
+    unlockAdminPasscode,
+    lockAdminSession
   } = useApp();
 
   const [activeSubTab, setActiveSubTab] = useState<'profile' | 'orders' | 'addresses' | 'wishlist'>('profile');
@@ -55,6 +61,11 @@ export const AccountPages: React.FC = () => {
   const [zipCode, setZipCode] = useState('');
   const [addressPhone, setAddressPhone] = useState('');
   const [wishlistNotice, setWishlistNotice] = useState<string | null>(null);
+
+  const [adminPasscodeInput, setAdminPasscodeInput] = useState('');
+  const [showAdminPasscode, setShowAdminPasscode] = useState(false);
+  const [adminActionLoading, setAdminActionLoading] = useState(false);
+  const [adminNotice, setAdminNotice] = useState<{ type: 'ok' | 'error'; text: string } | null>(null);
 
   const handleAuthSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -211,6 +222,160 @@ export const AccountPages: React.FC = () => {
     addToCart(prod, 1, {});
     setWishlistNotice(`${prod.name} added to your bag.`);
     setTimeout(() => setWishlistNotice(null), 3500);
+  };
+
+  const handleAdminPasscodeSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const candidate = adminPasscodeInput;
+    if (!candidate) return;
+    setAdminActionLoading(true);
+    setAdminNotice(null);
+    const shouldClaim = !adminPasscodeConfigured && !adminPasscodeClaimed;
+    const result = shouldClaim
+      ? await claimAdminPasscode(candidate)
+      : await unlockAdminPasscode(candidate);
+    setAdminPasscodeInput('');
+    setAdminActionLoading(false);
+    if (result.success) {
+      setAdminNotice({
+        type: 'ok',
+        text: shouldClaim
+          ? 'Store Admin passcode configured and editing controls unlocked.'
+          : 'Store Admin controls unlocked for this session.',
+      });
+    } else {
+      setAdminNotice({
+        type: 'error',
+        text: result.error || 'Could not verify Store Admin passcode.',
+      });
+    }
+  };
+
+  const handleLockAdmin = async () => {
+    setAdminActionLoading(true);
+    setAdminNotice(null);
+    await lockAdminSession();
+    setAdminActionLoading(false);
+    setAdminNotice({
+      type: 'ok',
+      text: 'Passcode admin session locked. (Note: verified owner Firebase accounts retain admin access while signed in.)',
+    });
+  };
+
+  const renderStoreAdminPanel = () => {
+    const needsInitialClaim = !adminPasscodeConfigured && !adminPasscodeClaimed;
+    return (
+      <div
+        id="admin-access-panel"
+        className="bg-brand-ivory rounded-sm border border-brand-gold/60 p-6 flex flex-col gap-4 shadow-sm"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-brand-pink/60 pb-3">
+          <div className="flex items-center gap-2">
+            <Crown size={16} className="text-brand-gold" />
+            <h3 className="font-serif font-semibold text-lg text-brand-maroon">
+              Store Admin Access
+            </h3>
+          </div>
+          <span
+            className={`text-[10px] font-semibold uppercase tracking-wider px-2.5 py-1 rounded-sm border ${
+              isAdmin
+                ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                : 'bg-brand-blush text-brand-muted border-brand-pink'
+            }`}
+          >
+            {isAdmin ? 'Admin Access Active' : 'Patron View Only'}
+          </span>
+        </div>
+
+        <p className="text-xs text-brand-muted leading-relaxed">
+          Product creation, custom slot curation, and photo replacement are restricted to verified Store Admins. Sign in with your verified owner account (<strong className="text-brand-maroon font-mono">monafate406@gmail.com</strong>) or unlock with the Store Admin passcode below.
+        </p>
+
+        <AnimatePresence>
+          {adminNotice && (
+            <motion.div
+              initial={{ opacity: 0, y: -4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0 }}
+              className={`p-3 rounded-sm border text-xs font-medium flex items-center gap-2 ${
+                adminNotice.type === 'ok'
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
+                  : 'bg-brand-blush border-brand-rose/40 text-brand-maroon'
+              }`}
+            >
+              {adminNotice.type === 'ok' ? (
+                <ShieldCheck size={14} className="text-emerald-700 shrink-0" />
+              ) : (
+                <ShieldAlert size={14} className="text-brand-rose shrink-0" />
+              )}
+              <span>{adminNotice.text}</span>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {isAdmin ? (
+          <div className="bg-brand-blush/50 border border-brand-pink rounded-sm p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="text-xs text-brand-maroon">
+              <strong className="block font-semibold">Editable Storefront Controls Unlocked</strong>
+              <span className="text-brand-muted">
+                You can now add products, configure custom slots, and upload product photos.
+              </span>
+            </div>
+            <motion.button
+              whileTap={{ scale: 0.97 }}
+              type="button"
+              onClick={handleLockAdmin}
+              disabled={adminActionLoading}
+              className="px-4 py-2 rounded-sm border border-brand-rose/50 bg-brand-ivory hover:bg-brand-blush text-brand-rose font-semibold text-xs cursor-pointer transition-colors shrink-0 disabled:opacity-60"
+            >
+              Lock Admin Access
+            </motion.button>
+          </div>
+        ) : (
+          <form onSubmit={handleAdminPasscodeSubmit} className="flex flex-col gap-3 text-xs">
+            <div className="flex flex-col gap-1">
+              <label className="text-brand-maroon font-semibold uppercase text-[10px] tracking-wider">
+                {needsInitialClaim ? 'Set Initial Store Admin Passcode (min 8 characters)' : 'Store Admin Passcode'}
+              </label>
+              <div className="relative">
+                <input
+                  type={showAdminPasscode ? 'text' : 'password'}
+                  required
+                  minLength={needsInitialClaim ? 8 : 1}
+                  maxLength={128}
+                  value={adminPasscodeInput}
+                  onChange={(e) => setAdminPasscodeInput(e.target.value)}
+                  placeholder={needsInitialClaim ? 'Choose a strong 8+ character passcode' : 'Enter Store Admin passcode'}
+                  className="w-full px-3.5 py-2.5 pl-9 pr-10 border border-brand-pink bg-brand-cream/50 rounded-sm focus:outline-none focus:border-brand-gold font-mono"
+                />
+                <Key size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-brand-gold" />
+                <button
+                  type="button"
+                  onClick={() => setShowAdminPasscode((v) => !v)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-brand-muted hover:text-brand-maroon transition-colors cursor-pointer p-1"
+                  aria-label={showAdminPasscode ? 'Hide passcode' : 'Show passcode'}
+                >
+                  {showAdminPasscode ? <EyeOff size={15} /> : <Eye size={15} />}
+                </button>
+              </div>
+            </div>
+            <motion.button
+              whileTap={{ scale: 0.98 }}
+              type="submit"
+              disabled={adminActionLoading}
+              id="unlock-store-admin-button"
+              className="bg-brand-maroon hover:bg-brand-wine disabled:opacity-60 text-brand-gold-light font-semibold py-2.5 px-5 rounded-sm border border-brand-gold/50 transition-colors cursor-pointer self-start text-xs uppercase tracking-wider"
+            >
+              {adminActionLoading
+                ? 'Verifying...'
+                : needsInitialClaim
+                  ? 'Claim & Unlock Admin'
+                  : 'Unlock Store Admin'}
+            </motion.button>
+          </form>
+        )}
+      </div>
+    );
   };
 
   if (!currentUser.loggedIn) {
@@ -523,6 +688,10 @@ export const AccountPages: React.FC = () => {
             )}
           </div>
         </div>
+
+        <div className="mt-6">
+          {renderStoreAdminPanel()}
+        </div>
       </motion.div>
     );
   }
@@ -706,6 +875,10 @@ export const AccountPages: React.FC = () => {
                     </div>
                   </div>
                 )}
+
+                <div className="pt-2">
+                  {renderStoreAdminPanel()}
+                </div>
               </motion.div>
             )}
 

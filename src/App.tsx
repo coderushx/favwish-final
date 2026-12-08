@@ -11,6 +11,7 @@ import { AccountPages } from './components/AccountPages';
 import { motion, AnimatePresence, MotionConfig } from 'motion/react';
 import { Crown } from 'lucide-react';
 import { ROYAL_EASE } from './lib/motion';
+import { RoyalScrollBackdrop } from './components/RoyalScrollBackdrop';
 
 const MainLayout: React.FC = () => {
   const { page } = useApp();
@@ -35,10 +36,12 @@ const MainLayout: React.FC = () => {
   };
 
   return (
-    <div className="flex flex-col min-h-screen bg-brand-cream text-brand-dark" id="main-layout">
+    <div className="relative flex flex-col min-h-screen bg-brand-cream text-brand-dark overflow-x-clip" id="main-layout">
+      <RoyalScrollBackdrop />
+
       <Header />
 
-      <main className="flex-grow max-w-full">
+      <main className="relative z-10 flex-grow max-w-full">
         <AnimatePresence mode="wait">
           <motion.div
             key={page}
@@ -53,7 +56,9 @@ const MainLayout: React.FC = () => {
         </AnimatePresence>
       </main>
 
-      <Footer />
+      <div className="relative z-10">
+        <Footer />
+      </div>
     </div>
   );
 };

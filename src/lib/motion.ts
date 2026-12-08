@@ -1,5 +1,5 @@
 /**
- * Shared Retro Royal motion choreography curves and variants.
+ * Shared Retro Royal motion choreography curves, springs, and scroll-depth presets.
  */
 
 export const ROYAL_EASE = [0.22, 1, 0.36, 1] as const;
@@ -9,6 +9,12 @@ export const ROYAL_SPRING = {
   stiffness: 280,
   damping: 26,
   mass: 0.85,
+};
+
+export const ROYAL_SCROLL_SPRING = {
+  stiffness: 115,
+  damping: 24,
+  mass: 0.5,
 };
 
 export const VIEWPORT_ONCE = {

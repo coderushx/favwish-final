@@ -2,6 +2,7 @@ import express, { Request, Response, NextFunction } from "express";
 import path from "path";
 import fs from "fs";
 import net from "net";
+import crypto from "crypto";
 import { createServer as createViteServer } from "vite";
 import { getAdminAuth } from "./src/lib/firebase-admin";
 
@@ -246,6 +247,158 @@ async function startServer() {
 
   const generalApiLimiter = createRateLimiter(120, 60_000);
   const mutationApiLimiter = createRateLimiter(20, 60_000);
+  const adminAuthLimiter = createRateLimiter(10, 15 * 60_000);
+
+  const rawSessionSecret = process.env.ADMIN_SESSION_SECRET || crypto.randomBytes(32).toString("hex");
+  const adminSigningKey = crypto.createHash("sha256").update(rawSessionSecret).digest();
+  const adminEmails = new Set(
+    (process.env.ADMIN_EMAILS || "monafate406@gmail.com")
+      .split(",")
+      .map((e) => e.trim().toLowerCase())
+      .filter(Boolean)
+  );
+  let claimedAdminPasscodeHash: string | null = null;
+  const revokedAdminJtis = new Set<string>();
+
+  function hashPasscode(passcode: string): string {
+    const salt = crypto.randomBytes(16).toString("hex");
+    const derived = crypto.scryptSync(passcode, salt, 64).toString("hex");
+    return `${salt}:${derived}`;
+  }
+
+  function verifyPasscodeHash(passcode: string, stored: string): boolean {
+    const parts = stored.split(":");
+    if (parts.length !== 2) return false;
+    const [salt, expectedHex] = parts;
+    const derived = crypto.scryptSync(passcode, salt, 64);
+    const expectedBuf = Buffer.from(expectedHex, "hex");
+    if (derived.length !== expectedBuf.length) return false;
+    return crypto.timingSafeEqual(derived, expectedBuf);
+  }
+
+  function verifyEnvPasscode(candidate: string, expected: string): boolean {
+    const a = crypto.createHash("sha256").update(candidate).digest();
+    const b = crypto.createHash("sha256").update(expected).digest();
+    return crypto.timingSafeEqual(a, b);
+  }
+
+  function signAdminToken(): string {
+    const payload = Buffer.from(
+      JSON.stringify({
+        sub: "store-admin",
+        jti: crypto.randomUUID(),
+        iat: Date.now(),
+        exp: Date.now() + 8 * 60 * 60 * 1000,
+      })
+    ).toString("base64url");
+    const sig = crypto.createHmac("sha256", adminSigningKey).update(payload).digest("base64url");
+    return `${payload}.${sig}`;
+  }
+
+  function parseAndVerifyAdminToken(token: string): { jti: string } | null {
+    const parts = token.split(".");
+    if (parts.length !== 2) return null;
+    const [payloadB64, sigB64] = parts;
+    const expectedSig = crypto.createHmac("sha256", adminSigningKey).update(payloadB64).digest();
+    let providedSig: Buffer;
+    try {
+      providedSig = Buffer.from(sigB64, "base64url");
+    } catch {
+      return null;
+    }
+    if (providedSig.length !== expectedSig.length || !crypto.timingSafeEqual(providedSig, expectedSig)) {
+      return null;
+    }
+    try {
+      const parsed = JSON.parse(Buffer.from(payloadB64, "base64url").toString("utf-8")) as {
+        sub?: string;
+        jti?: string;
+        exp?: number;
+      };
+      if (
+        parsed.sub !== "store-admin" ||
+        typeof parsed.jti !== "string" ||
+        typeof parsed.exp !== "number" ||
+        parsed.exp <= Date.now() ||
+        revokedAdminJtis.has(parsed.jti)
+      ) {
+        return null;
+      }
+      return { jti: parsed.jti };
+    } catch {
+      return null;
+    }
+  }
+
+  async function resolveAdminIdentity(req: Request): Promise<{
+    isAdmin: boolean;
+    method?: "passcode" | "firebase";
+    uid?: string;
+    email?: string;
+    errorStatus?: number;
+    errorMessage?: string;
+  }> {
+    const adminHeader = req.headers["x-admin-token"];
+    if (typeof adminHeader === "string" && adminHeader.trim()) {
+      const verified = parseAndVerifyAdminToken(adminHeader.trim());
+      if (verified) {
+        return { isAdmin: true, method: "passcode" };
+      }
+    }
+
+    const authHeader = req.headers.authorization;
+    if (typeof authHeader === "string" && authHeader.startsWith("Bearer ")) {
+      const token = authHeader.slice(7).trim();
+      if (token) {
+        const localToken = parseAndVerifyAdminToken(token);
+        if (localToken) {
+          return { isAdmin: true, method: "passcode" };
+        }
+        try {
+          const decoded = await getAdminAuth()?.verifyIdToken(token);
+          const email = (decoded?.email || "").toLowerCase();
+          if (decoded && email && adminEmails.has(email) && decoded.email_verified === true) {
+            return { isAdmin: true, method: "firebase", uid: decoded.uid, email };
+          }
+          return {
+            isAdmin: false,
+            uid: decoded?.uid,
+            email,
+            errorStatus: 403,
+            errorMessage: "Store Admin privileges are required to modify catalog items.",
+          };
+        } catch {
+          return {
+            isAdmin: false,
+            errorStatus: 401,
+            errorMessage: "Invalid or expired authentication token.",
+          };
+        }
+      }
+    }
+
+    return {
+      isAdmin: false,
+      errorStatus: 401,
+      errorMessage: "Admin authentication required to edit storefront items.",
+    };
+  }
+
+  async function requireAdmin(req: Request, res: Response, next: NextFunction) {
+    const identity = await resolveAdminIdentity(req);
+    if (!identity.isAdmin) {
+      const status = identity.errorStatus || 401;
+      const msg = identity.errorMessage || "Admin access required.";
+      return res.status(status).json({
+        success: false,
+        status,
+        error: msg,
+        data: { message: msg },
+      });
+    }
+    (req as Request & { adminUid?: string }).adminUid = identity.uid;
+    return next();
+  }
 
   app.use("/api", generalApiLimiter, verifySameOrigin);
 
@@ -254,8 +407,81 @@ async function startServer() {
     res.json({ status: "ok" });
   });
 
-  // Upload product images endpoint with strict path confinement & magic-byte validation
-  app.post("/api/upload-product-images", mutationApiLimiter, (req, res) => {
+  // Admin status & auth routes
+  app.get("/api/admin/status", async (req, res) => {
+    const identity = await resolveAdminIdentity(req);
+    res.json({
+      isAdmin: identity.isAdmin,
+      method: identity.method || null,
+      passcodeConfigured: Boolean(process.env.ADMIN_PASSCODE?.trim()),
+      claimed: Boolean(claimedAdminPasscodeHash),
+    });
+  });
+
+  app.post("/api/admin/claim", adminAuthLimiter, (req, res) => {
+    if (process.env.ADMIN_PASSCODE?.trim() || claimedAdminPasscodeHash !== null) {
+      return res.status(409).json({
+        success: false,
+        error: "Store Admin passcode has already been configured.",
+      });
+    }
+    const rawPasscode = req.body?.passcode;
+    if (typeof rawPasscode !== "string" || rawPasscode.length < 8 || rawPasscode.length > 128) {
+      return res.status(400).json({
+        success: false,
+        error: "Choose an admin passcode between 8 and 128 characters.",
+      });
+    }
+    claimedAdminPasscodeHash = hashPasscode(rawPasscode);
+    return res.json({
+      success: true,
+      token: signAdminToken(),
+    });
+  });
+
+  app.post("/api/admin/unlock", adminAuthLimiter, (req, res) => {
+    const rawPasscode = req.body?.passcode;
+    if (typeof rawPasscode !== "string" || rawPasscode.length === 0 || rawPasscode.length > 128) {
+      return res.status(400).json({
+        success: false,
+        error: "Please enter the admin passcode.",
+      });
+    }
+    const envPasscode = process.env.ADMIN_PASSCODE?.trim();
+    if (envPasscode) {
+      if (!verifyEnvPasscode(rawPasscode, envPasscode)) {
+        return res.status(401).json({ success: false, error: "Incorrect admin passcode." });
+      }
+      return res.json({ success: true, token: signAdminToken() });
+    }
+    if (!claimedAdminPasscodeHash) {
+      return res.status(400).json({
+        success: false,
+        error: "No admin passcode has been claimed yet. Set up your initial admin passcode first.",
+      });
+    }
+    if (!verifyPasscodeHash(rawPasscode, claimedAdminPasscodeHash)) {
+      return res.status(401).json({ success: false, error: "Incorrect admin passcode." });
+    }
+    return res.json({ success: true, token: signAdminToken() });
+  });
+
+  app.post("/api/admin/logout", (req, res) => {
+    const adminHeader = req.headers["x-admin-token"];
+    if (typeof adminHeader === "string" && adminHeader.trim()) {
+      const verified = parseAndVerifyAdminToken(adminHeader.trim());
+      if (verified) revokedAdminJtis.add(verified.jti);
+    }
+    const authHeader = req.headers.authorization;
+    if (typeof authHeader === "string" && authHeader.startsWith("Bearer ")) {
+      const verified = parseAndVerifyAdminToken(authHeader.slice(7).trim());
+      if (verified) revokedAdminJtis.add(verified.jti);
+    }
+    res.json({ success: true });
+  });
+
+  // Upload product images endpoint (Admin only, strict path confinement & magic-byte validation)
+  app.post("/api/upload-product-images", mutationApiLimiter, requireAdmin, (req, res) => {
     try {
       const rawProductId = req.body?.productId;
       const images = req.body?.images;
@@ -435,32 +661,15 @@ async function startServer() {
     }
   }
 
-  // Automatic endpoint for adding products & syncing to n8n webhook
-  app.post("/api/add-product", mutationApiLimiter, async (req, res) => {
+  // Automatic endpoint for adding products & syncing to n8n webhook (Admin only)
+  app.post("/api/add-product", mutationApiLimiter, requireAdmin, async (req, res) => {
     try {
       const body = req.body;
       if (!body || typeof body !== "object" || Array.isArray(body)) {
         return res.status(400).json({ success: false, status: 400, data: { message: "Invalid request payload" } });
       }
 
-      // Optional Firebase ID token verification when Authorization: Bearer is passed
-      let verifiedUid: string | undefined;
-      const bearerHeader = req.headers.authorization;
-      if (typeof bearerHeader === "string" && bearerHeader.startsWith("Bearer ")) {
-        const idToken = bearerHeader.slice(7).trim();
-        if (idToken) {
-          try {
-            const decoded = await getAdminAuth()?.verifyIdToken(idToken);
-            verifiedUid = decoded?.uid;
-          } catch {
-            return res.status(401).json({
-              success: false,
-              status: 401,
-              data: { message: "Invalid or expired authentication token" },
-            });
-          }
-        }
-      }
+      const verifiedUid = (req as Request & { adminUid?: string }).adminUid;
 
       const rawId = stripControlChars(body.id, 64);
       const safeId = rawId && PRODUCT_ID_REGEX.test(rawId) ? rawId : `product-user-${Date.now()}`;

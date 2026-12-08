@@ -18,6 +18,7 @@ import { Product } from '../types';
 import { motion, AnimatePresence } from 'motion/react';
 import { ROYAL_EASE, ROYAL_SPRING } from '../lib/motion';
 import { sanitizeExternalLink, sanitizeImageUrl, sanitizeText } from '../lib/sanitize';
+import { auth } from '../lib/firebase';
 
 interface AddProductModalProps {
   isOpen: boolean;
@@ -53,7 +54,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
   targetSlotLabel,
   editingProduct,
 }) => {
-  const { addProduct, assignProductToSlot, customSlots, viewProduct } = useApp();
+  const { addProduct, assignProductToSlot, customSlots, viewProduct, isAdmin, adminToken } = useApp();
 
   const [selectedSlotId, setSelectedSlotId] = useState<string>('');
   const [name, setName] = useState('');
@@ -222,6 +223,13 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isAdmin) {
+      setStatusMessage({
+        type: 'error',
+        text: 'Store Admin authentication is required to add or edit products.',
+      });
+      return;
+    }
     const cleanName = sanitizeText(name, 160);
     if (!cleanName) return;
 
@@ -272,9 +280,21 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
     const dataUploads = uploadedFiles.filter((f) => f.dataUrl.startsWith('data:'));
     if (dataUploads.length > 0) {
       try {
+        const uploadHeaders: Record<string, string> = { 'Content-Type': 'application/json' };
+        if (auth.currentUser) {
+          try {
+            const idToken = await auth.currentUser.getIdToken();
+            if (idToken) uploadHeaders['Authorization'] = `Bearer ${idToken}`;
+          } catch {
+            // Fall back to adminToken if present
+          }
+        }
+        if (adminToken) {
+          uploadHeaders['X-Admin-Token'] = adminToken;
+        }
         const uploadRes = await fetch('/api/upload-product-images', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: uploadHeaders,
           body: JSON.stringify({
             productId: newProductId,
             images: dataUploads,
@@ -372,7 +392,11 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
     };
 
     try {
-      const response = await sendProductToN8nWebhook(newProduct, combinedAuth || undefined);
+      const response = await sendProductToN8nWebhook(
+        newProduct,
+        combinedAuth || undefined,
+        adminToken
+      );
       saveToState();
 
       if (response.success || response.status === 200 || response.status === 201) {
@@ -421,7 +445,7 @@ export const AddProductModal: React.FC<AddProductModalProps> = ({
 
   return (
     <AnimatePresence>
-      {isOpen && (
+      {isOpen && isAdmin && (
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}

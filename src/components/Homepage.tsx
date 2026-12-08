@@ -1,6 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useApp } from '../context/AppContext';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion, AnimatePresence, useScroll, useSpring, useTransform } from 'motion/react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -20,6 +20,7 @@ import { CustomProductSlots } from './CustomProductSlots';
 import {
   ROYAL_EASE,
   ROYAL_SPRING,
+  ROYAL_SCROLL_SPRING,
   VIEWPORT_ONCE,
   fadeUpVariants,
   staggerGridVariants,
@@ -98,6 +99,27 @@ export const Homepage: React.FC = () => {
   const { products, setPage, updateFilters, setSearchQuery } = useApp();
   const [currentSlide, setCurrentSlide] = useState(0);
 
+  const heroRef = useRef<HTMLElement>(null);
+  const { scrollYProgress: heroScroll } = useScroll({
+    target: heroRef,
+    offset: ['start start', 'end start'],
+  });
+  const smoothHeroScroll = useSpring(heroScroll, ROYAL_SCROLL_SPRING);
+  const heroBgY = useTransform(smoothHeroScroll, [0, 1], ['0%', '24%']);
+  const heroBgScale = useTransform(smoothHeroScroll, [0, 1], [1.03, 1.15]);
+  const heroFrameY = useTransform(smoothHeroScroll, [0, 1], ['0%', '10%']);
+  const heroFgY = useTransform(smoothHeroScroll, [0, 1], ['0%', '-10%']);
+  const heroCardY = useTransform(smoothHeroScroll, [0, 1], ['0%', '-18%']);
+
+  const collectionsRef = useRef<HTMLElement>(null);
+  const { scrollYProgress: collectionsScroll } = useScroll({
+    target: collectionsRef,
+    offset: ['start end', 'end start'],
+  });
+  const smoothColScroll = useSpring(collectionsScroll, ROYAL_SCROLL_SPRING);
+  const colBackdropY = useTransform(smoothColScroll, [0, 1], [-24, 24]);
+  const colCardsY = useTransform(smoothColScroll, [0, 1], [10, -10]);
+
   useEffect(() => {
     const timer = setInterval(() => {
       setCurrentSlide(prev => (prev + 1) % HERO_SLIDES.length);
@@ -142,8 +164,12 @@ export const Homepage: React.FC = () => {
 
   return (
     <div className="flex flex-col min-h-screen" id="homepage-root">
-      {/* 1. Storefront Regal Hero Banner Carousel with Ken Burns Parallax */}
-      <section className="relative h-[440px] md:h-[520px] w-full overflow-hidden bg-brand-maroon border-b border-brand-gold/40" id="hero-carousel">
+      {/* 1. Storefront Regal Hero Banner Carousel with Foreground / Background Parallax */}
+      <section
+        ref={heroRef}
+        className="relative h-[460px] md:h-[540px] w-full overflow-hidden bg-brand-maroon border-b border-brand-gold/40"
+        id="hero-carousel"
+      >
         <AnimatePresence mode="wait">
           {HERO_SLIDES.map((slide, index) => {
             if (index !== currentSlide) return null;
@@ -156,74 +182,128 @@ export const Homepage: React.FC = () => {
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.65, ease: ROYAL_EASE }}
               >
+                {/* Background Layer (slower scroll parallax + subtle zoom) */}
                 <motion.div
-                  initial={{ scale: 1.07 }}
-                  animate={{ scale: 1 }}
-                  transition={{ duration: 6, ease: 'easeOut' }}
-                  className="absolute inset-0 w-full h-full bg-cover bg-center"
-                  style={{
-                    backgroundImage: `linear-gradient(to right, rgba(44, 10, 20, 0.94) 24%, rgba(44, 10, 20, 0.80) 56%, rgba(44, 10, 20, 0.32) 100%), url(${slide.bgImage})`
-                  }}
+                  style={{ y: heroBgY, scale: heroBgScale }}
+                  className="absolute inset-0 w-full h-full pointer-events-none"
+                >
+                  <motion.div
+                    initial={{ scale: 1.07 }}
+                    animate={{ scale: 1 }}
+                    transition={{ duration: 6, ease: 'easeOut' }}
+                    className="w-full h-full bg-cover bg-center"
+                    style={{
+                      backgroundImage: `linear-gradient(to right, rgba(44, 10, 20, 0.94) 24%, rgba(44, 10, 20, 0.80) 56%, rgba(44, 10, 20, 0.36) 100%), url(${slide.bgImage})`
+                    }}
+                  />
+                </motion.div>
+
+                {/* Midground Architectural Frame Layer */}
+                <motion.div
+                  style={{ y: heroFrameY }}
+                  className="hidden md:block absolute inset-4 border border-brand-gold-bright/30 pointer-events-none"
                 />
 
-                <div className="hidden md:block absolute inset-4 border border-brand-gold-bright/25 pointer-events-none" />
-
-                <div className="relative max-w-7xl mx-auto w-full px-6 md:px-14 z-10 flex flex-col items-start gap-4 text-brand-cream">
+                {/* Foreground Content + Floating Showcase Layer */}
+                <div className="relative max-w-7xl mx-auto w-full px-6 md:px-14 z-10 grid grid-cols-1 lg:grid-cols-12 items-center gap-8">
                   <motion.div
-                    className="flex items-center gap-3 text-[11px] uppercase font-semibold tracking-[0.22em] text-brand-gold-bright"
-                    initial={{ opacity: 0, x: -16 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ duration: 0.5, delay: 0.12, ease: ROYAL_EASE }}
+                    style={{ y: heroFgY }}
+                    className="lg:col-span-7 flex flex-col items-start gap-4 text-brand-cream"
                   >
-                    <motion.span
-                      initial={{ scaleX: 0 }}
-                      animate={{ scaleX: 1 }}
-                      transition={{ duration: 0.5, delay: 0.2, ease: ROYAL_EASE }}
-                      className="w-6 h-px bg-brand-gold-bright/75 origin-left"
-                    />
-                    <span>{slide.subtitle}</span>
+                    <motion.div
+                      className="flex items-center gap-3 text-[11px] uppercase font-semibold tracking-[0.22em] text-brand-gold-bright"
+                      initial={{ opacity: 0, x: -16 }}
+                      animate={{ opacity: 1, x: 0 }}
+                      transition={{ duration: 0.5, delay: 0.12, ease: ROYAL_EASE }}
+                    >
+                      <motion.span
+                        initial={{ scaleX: 0 }}
+                        animate={{ scaleX: 1 }}
+                        transition={{ duration: 0.5, delay: 0.2, ease: ROYAL_EASE }}
+                        className="w-6 h-px bg-brand-gold-bright/75 origin-left"
+                      />
+                      <span>{slide.subtitle}</span>
+                    </motion.div>
+
+                    <motion.h2
+                      className="font-serif text-4xl md:text-5xl lg:text-6xl font-semibold tracking-tight max-w-2xl leading-[1.08] text-brand-ivory drop-shadow-sm"
+                      style={{ textWrap: 'balance' }}
+                      initial={{ opacity: 0, y: 18 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.55, delay: 0.22, ease: ROYAL_EASE }}
+                    >
+                      {slide.title}
+                    </motion.h2>
+
+                    <motion.p
+                      className="text-sm md:text-base text-brand-cream/85 max-w-lg leading-relaxed font-sans"
+                      initial={{ opacity: 0, y: 14 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.5, delay: 0.32, ease: ROYAL_EASE }}
+                    >
+                      {slide.description}
+                    </motion.p>
+
+                    <motion.p
+                      className="text-xs text-brand-gold-light/95 font-medium tracking-wide flex items-center gap-2 border-t border-brand-gold-bright/30 pt-2.5"
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.45, delay: 0.42, ease: ROYAL_EASE }}
+                    >
+                      <Crown size={13} className="text-brand-gold-bright shrink-0" />
+                      <span>{slide.tagline}</span>
+                    </motion.p>
+
+                    <motion.button
+                      onClick={() => handleCtaClick(slide.category)}
+                      whileHover={{ y: -2, scale: 1.02 }}
+                      whileTap={{ scale: 0.97 }}
+                      transition={ROYAL_SPRING}
+                      className="mt-1 bg-brand-gold-bright hover:bg-brand-cream text-brand-maroon font-semibold text-xs md:text-sm px-7 py-3 rounded-sm transition-colors cursor-pointer tracking-wide border border-brand-gold-light/60 shadow-lg"
+                      initial={{ opacity: 0, y: 16 }}
+                      animate={{ opacity: 1, y: 0 }}
+                    >
+                      {slide.cta} →
+                    </motion.button>
                   </motion.div>
 
-                  <motion.h2
-                    className="font-serif text-4xl md:text-5xl lg:text-6xl font-semibold tracking-tight max-w-2xl leading-[1.08] text-brand-ivory"
-                    style={{ textWrap: 'balance' }}
-                    initial={{ opacity: 0, y: 18 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.55, delay: 0.22, ease: ROYAL_EASE }}
+                  {/* Foreground Floating Framed Keepsake Preview */}
+                  <motion.div
+                    style={{ y: heroCardY }}
+                    initial={{ opacity: 0, y: 24, scale: 0.96 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    transition={{ duration: 0.65, delay: 0.25, ease: ROYAL_EASE }}
+                    className="hidden lg:flex lg:col-span-5 justify-end"
                   >
-                    {slide.title}
-                  </motion.h2>
-
-                  <motion.p
-                    className="text-sm md:text-base text-brand-cream/85 max-w-lg leading-relaxed font-sans"
-                    initial={{ opacity: 0, y: 14 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.5, delay: 0.32, ease: ROYAL_EASE }}
-                  >
-                    {slide.description}
-                  </motion.p>
-
-                  <motion.p
-                    className="text-xs text-brand-gold-light/95 font-medium tracking-wide flex items-center gap-2 border-t border-brand-gold-bright/30 pt-2.5"
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.45, delay: 0.42, ease: ROYAL_EASE }}
-                  >
-                    <Crown size={13} className="text-brand-gold-bright shrink-0" />
-                    <span>{slide.tagline}</span>
-                  </motion.p>
-
-                  <motion.button
-                    onClick={() => handleCtaClick(slide.category)}
-                    whileHover={{ y: -2, scale: 1.02 }}
-                    whileTap={{ scale: 0.97 }}
-                    transition={ROYAL_SPRING}
-                    className="mt-1 bg-brand-gold-bright hover:bg-brand-cream text-brand-maroon font-semibold text-xs md:text-sm px-7 py-3 rounded-sm transition-colors cursor-pointer tracking-wide border border-brand-gold-light/60"
-                    initial={{ opacity: 0, y: 16 }}
-                    animate={{ opacity: 1, y: 0 }}
-                  >
-                    {slide.cta} →
-                  </motion.button>
+                    <motion.div
+                      whileHover={{ y: -4 }}
+                      transition={ROYAL_SPRING}
+                      onClick={() => handleCtaClick(slide.category)}
+                      className="w-72 bg-brand-ivory/95 p-3 rounded-sm border border-brand-gold-bright/70 shadow-[0_24px_48px_-14px_rgba(0,0,0,0.65)] cursor-pointer group"
+                    >
+                      <div className="aspect-[4/3] w-full overflow-hidden rounded-sm bg-[#FAF7F0] border border-brand-pink/80">
+                        <img
+                          src={slide.bgImage}
+                          alt={slide.title}
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                        />
+                      </div>
+                      <div className="pt-3 px-1 flex items-center justify-between gap-2">
+                        <div>
+                          <span className="text-[10px] uppercase tracking-[0.16em] text-brand-gold font-semibold block">
+                            {slide.subtitle}
+                          </span>
+                          <span className="font-serif font-semibold text-base text-brand-maroon leading-snug block">
+                            {slide.title}
+                          </span>
+                        </div>
+                        <span className="text-brand-maroon font-semibold text-xs group-hover:translate-x-1 transition-transform">
+                          →
+                        </span>
+                      </div>
+                    </motion.div>
+                  </motion.div>
                 </div>
               </motion.div>
             );
@@ -269,14 +349,25 @@ export const Homepage: React.FC = () => {
         </div>
       </section>
 
-      {/* 2. Curated Collections & Occasions */}
-      <section className="max-w-7xl mx-auto px-4 md:px-6 py-12 w-full" id="categories-grid">
+      {/* 2. Curated Collections & Occasions with Scroll Depth */}
+      <section
+        ref={collectionsRef}
+        className="relative max-w-7xl mx-auto px-4 md:px-6 py-14 w-full"
+        id="categories-grid"
+      >
+        {/* Subtle Scroll-Linked Midground Framing Band */}
+        <motion.div
+          aria-hidden="true"
+          style={{ y: colBackdropY }}
+          className="hidden md:block absolute inset-x-10 top-24 bottom-12 border border-brand-gold/20 bg-brand-blush/35 rounded-sm pointer-events-none z-0"
+        />
+
         <motion.div
           variants={fadeUpVariants}
           initial="hidden"
           whileInView="visible"
           viewport={VIEWPORT_ONCE}
-          className="text-center mb-8"
+          className="relative z-10 text-center mb-8"
         >
           <p className="text-[11px] uppercase font-semibold tracking-[0.22em] text-brand-gold mb-2">
             Curated Gifting Editions
@@ -290,118 +381,120 @@ export const Homepage: React.FC = () => {
           </p>
         </motion.div>
 
-        <motion.div
-          variants={staggerGridVariants}
-          initial="hidden"
-          whileInView="visible"
-          viewport={VIEWPORT_ONCE}
-          className="grid grid-cols-2 lg:grid-cols-4 gap-5"
-        >
-          {CATEGORY_INFOS.map((cat) => (
-            <motion.div
-              key={cat.name}
-              variants={staggerCardVariants}
-              whileHover={{ y: -4 }}
-              whileTap={{ scale: 0.99 }}
-              transition={ROYAL_SPRING}
-              onClick={() => handleCollectionClick(cat)}
-              className="group bg-brand-ivory rounded-sm border border-brand-pink overflow-hidden hover:border-brand-gold hover:shadow-md transition-colors duration-300 cursor-pointer flex flex-col"
-            >
-              <div className="h-36 overflow-hidden relative bg-brand-blush">
-                <img
-                  src={cat.img}
-                  alt={cat.name}
-                  className="w-full h-full object-cover group-hover:scale-106 transition-transform duration-500 ease-out"
-                  loading="lazy"
-                />
-                <div className="absolute inset-0 bg-brand-maroon/15 group-hover:bg-transparent transition-colors duration-300" />
-                {cat.tag && (
-                  <span className="absolute top-2.5 right-2.5 bg-brand-maroon text-brand-gold-light font-semibold text-[9px] px-2 py-0.5 rounded-sm uppercase tracking-[0.14em] border border-brand-gold/40">
-                    {cat.tag}
-                  </span>
-                )}
-              </div>
-              <div className="p-4 flex-1 flex flex-col border-t border-brand-pink/60">
-                <span className="text-[10px] text-brand-gold uppercase tracking-[0.16em] font-semibold">
-                  {cat.count}
-                </span>
-                <h3 className="font-serif font-semibold text-lg text-brand-maroon group-hover:text-brand-rose transition-colors mt-0.5">
-                  {cat.name}
-                </h3>
-                <p className="text-[11px] text-brand-muted font-sans mt-2 pt-2 border-t border-brand-pink/50 leading-relaxed">
-                  {cat.desc}
-                </p>
-              </div>
-            </motion.div>
-          ))}
-        </motion.div>
-
-        {/* Occasion Cards Row */}
-        <motion.div
-          variants={staggerGridVariants}
-          initial="hidden"
-          whileInView="visible"
-          viewport={VIEWPORT_ONCE}
-          className="grid grid-cols-2 lg:grid-cols-4 gap-4 mt-6"
-          id="occasions-section"
-        >
-          {[
-            {
-              label: 'Birthday Gifts',
-              occ: 'Birthday',
-              desc: 'Illuminated song frames, heat-reveal mugs & celebratory hampers.',
-              Icon: Gift
-            },
-            {
-              label: 'Friendship Day',
-              occ: 'Friendship Day',
-              desc: 'Interlocking charm bracelets, pair keychains & marble mug sets.',
-              Icon: Users
-            },
-            {
-              label: 'Anniversary Gifts',
-              occ: 'Anniversary',
-              desc: '24K gold preserved rose domes & coordinate keepsake bracelets.',
-              Icon: Gem
-            },
-            {
-              label: 'Compliment Gifts',
-              occ: 'Compliment Gifts',
-              desc: 'Affirmation jars, appreciation plaques & heartfelt tokens.',
-              Icon: Feather
-            }
-          ].map(({ label, occ, desc, Icon }) => (
-            <motion.button
-              key={label}
-              variants={staggerCardVariants}
-              whileHover={{ y: -3 }}
-              whileTap={{ scale: 0.985 }}
-              transition={ROYAL_SPRING}
-              type="button"
-              onClick={() => {
-                updateFilters({ occasions: [occ], categories: [], search: '' });
-                setSearchQuery('');
-                setPage('shop');
-              }}
-              className="text-left bg-brand-ivory hover:bg-brand-blush/60 rounded-sm p-5 border border-brand-pink hover:border-brand-gold transition-colors cursor-pointer flex flex-col justify-between group"
-            >
-              <div>
-                <div className="w-9 h-9 rounded-sm bg-brand-blush text-brand-maroon flex items-center justify-center mb-3 border border-brand-pink group-hover:bg-brand-maroon group-hover:text-brand-gold-bright transition-colors">
-                  <Icon size={17} strokeWidth={1.7} />
+        <motion.div style={{ y: colCardsY }} className="relative z-10">
+          <motion.div
+            variants={staggerGridVariants}
+            initial="hidden"
+            whileInView="visible"
+            viewport={VIEWPORT_ONCE}
+            className="grid grid-cols-2 lg:grid-cols-4 gap-5"
+          >
+            {CATEGORY_INFOS.map((cat) => (
+              <motion.div
+                key={cat.name}
+                variants={staggerCardVariants}
+                whileHover={{ y: -5 }}
+                whileTap={{ scale: 0.99 }}
+                transition={ROYAL_SPRING}
+                onClick={() => handleCollectionClick(cat)}
+                className="group bg-brand-ivory rounded-sm border border-brand-pink overflow-hidden hover:border-brand-gold shadow-[0_12px_28px_-16px_rgba(74,14,30,0.16)] hover:shadow-[0_18px_38px_-16px_rgba(74,14,30,0.24)] transition-all duration-300 cursor-pointer flex flex-col"
+              >
+                <div className="h-36 overflow-hidden relative bg-brand-blush">
+                  <img
+                    src={cat.img}
+                    alt={cat.name}
+                    className="w-full h-full object-cover group-hover:scale-106 transition-transform duration-500 ease-out"
+                    loading="lazy"
+                  />
+                  <div className="absolute inset-0 bg-brand-maroon/15 group-hover:bg-transparent transition-colors duration-300" />
+                  {cat.tag && (
+                    <span className="absolute top-2.5 right-2.5 bg-brand-maroon text-brand-gold-light font-semibold text-[9px] px-2 py-0.5 rounded-sm uppercase tracking-[0.14em] border border-brand-gold/40">
+                      {cat.tag}
+                    </span>
+                  )}
                 </div>
-                <h3 className="font-serif font-semibold text-lg text-brand-maroon">
-                  {label}
-                </h3>
-                <p className="text-xs text-brand-muted mt-1 leading-relaxed font-sans">
-                  {desc}
-                </p>
-              </div>
-              <div className="mt-4 pt-2.5 border-t border-brand-pink/60 flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-brand-wine group-hover:text-brand-maroon">
-                <span>Explore</span>
-                <span className="transition-transform duration-200 group-hover:translate-x-1">→</span>
-              </div>
-            </motion.button>
-          ))}
+                <div className="p-4 flex-1 flex flex-col border-t border-brand-pink/60">
+                  <span className="text-[10px] text-brand-gold uppercase tracking-[0.16em] font-semibold">
+                    {cat.count}
+                  </span>
+                  <h3 className="font-serif font-semibold text-lg text-brand-maroon group-hover:text-brand-rose transition-colors mt-0.5">
+                    {cat.name}
+                  </h3>
+                  <p className="text-[11px] text-brand-muted font-sans mt-2 pt-2 border-t border-brand-pink/50 leading-relaxed">
+                    {cat.desc}
+                  </p>
+                </div>
+              </motion.div>
+            ))}
+          </motion.div>
+
+          {/* Occasion Cards Row */}
+          <motion.div
+            variants={staggerGridVariants}
+            initial="hidden"
+            whileInView="visible"
+            viewport={VIEWPORT_ONCE}
+            className="grid grid-cols-2 lg:grid-cols-4 gap-4 mt-6"
+            id="occasions-section"
+          >
+            {[
+              {
+                label: 'Birthday Gifts',
+                occ: 'Birthday',
+                desc: 'Illuminated song frames, heat-reveal mugs & celebratory hampers.',
+                Icon: Gift
+              },
+              {
+                label: 'Friendship Day',
+                occ: 'Friendship Day',
+                desc: 'Interlocking charm bracelets, pair keychains & marble mug sets.',
+                Icon: Users
+              },
+              {
+                label: 'Anniversary Gifts',
+                occ: 'Anniversary',
+                desc: '24K gold preserved rose domes & coordinate keepsake bracelets.',
+                Icon: Gem
+              },
+              {
+                label: 'Compliment Gifts',
+                occ: 'Compliment Gifts',
+                desc: 'Affirmation jars, appreciation plaques & heartfelt tokens.',
+                Icon: Feather
+              }
+            ].map(({ label, occ, desc, Icon }) => (
+              <motion.button
+                key={label}
+                variants={staggerCardVariants}
+                whileHover={{ y: -4 }}
+                whileTap={{ scale: 0.985 }}
+                transition={ROYAL_SPRING}
+                type="button"
+                onClick={() => {
+                  updateFilters({ occasions: [occ], categories: [], search: '' });
+                  setSearchQuery('');
+                  setPage('shop');
+                }}
+                className="text-left bg-brand-ivory hover:bg-brand-blush/80 rounded-sm p-5 border border-brand-pink hover:border-brand-gold shadow-[0_10px_24px_-16px_rgba(74,14,30,0.14)] hover:shadow-[0_16px_32px_-16px_rgba(74,14,30,0.22)] transition-all cursor-pointer flex flex-col justify-between group"
+              >
+                <div>
+                  <div className="w-9 h-9 rounded-sm bg-brand-blush text-brand-maroon flex items-center justify-center mb-3 border border-brand-pink group-hover:bg-brand-maroon group-hover:text-brand-gold-bright transition-colors">
+                    <Icon size={17} strokeWidth={1.7} />
+                  </div>
+                  <h3 className="font-serif font-semibold text-lg text-brand-maroon">
+                    {label}
+                  </h3>
+                  <p className="text-xs text-brand-muted mt-1 leading-relaxed font-sans">
+                    {desc}
+                  </p>
+                </div>
+                <div className="mt-4 pt-2.5 border-t border-brand-pink/60 flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-brand-wine group-hover:text-brand-maroon">
+                  <span>Explore</span>
+                  <span className="transition-transform duration-200 group-hover:translate-x-1">→</span>
+                </div>
+              </motion.button>
+            ))}
+          </motion.div>
         </motion.div>
       </section>
 
@@ -425,8 +518,8 @@ export const Homepage: React.FC = () => {
         <>
           {/* Featured Registry Catalog */}
           {productsOneToFifteen.length > 0 && (
-            <section className="bg-brand-blush/60 py-14 border-y border-brand-pink/75" id="bestsellers-row">
-              <div className="max-w-7xl mx-auto px-4 md:px-6 w-full">
+            <section className="relative bg-brand-blush/70 backdrop-blur-[2px] py-14 border-y border-brand-pink/75" id="bestsellers-row">
+              <div className="max-w-7xl mx-auto px-4 md:px-6 w-full relative z-10">
                 <motion.div
                   variants={fadeUpVariants}
                   initial="hidden"
@@ -474,56 +567,8 @@ export const Homepage: React.FC = () => {
             </section>
           )}
 
-          {/* Royal Craftsmanship Banner */}
-          <section className="w-full bg-brand-maroon text-brand-cream py-14 relative overflow-hidden border-b border-brand-gold/40" id="countdown-banner">
-            <motion.div
-              variants={fadeUpVariants}
-              initial="hidden"
-              whileInView="visible"
-              viewport={VIEWPORT_ONCE}
-              className="max-w-4xl mx-auto px-4 relative z-10"
-            >
-              <div className="border border-brand-gold-bright/35 px-6 py-10 md:px-12 text-center flex flex-col items-center gap-4 bg-brand-wine/35">
-                <motion.div
-                  initial={{ scale: 0.85, opacity: 0 }}
-                  whileInView={{ scale: 1, opacity: 1 }}
-                  viewport={VIEWPORT_ONCE}
-                  transition={{ duration: 0.5, ease: ROYAL_EASE }}
-                  className="w-12 h-12 rounded-sm bg-brand-maroon flex items-center justify-center border border-brand-gold-bright/60"
-                >
-                  <Crown size={22} className="text-brand-gold-bright" strokeWidth={1.6} />
-                </motion.div>
-                <p className="text-[11px] uppercase tracking-[0.22em] text-brand-gold-bright font-semibold">
-                  Bespoke Presentation
-                </p>
-                <h2 className="font-serif text-3xl md:text-4xl font-semibold text-brand-ivory tracking-tight leading-snug max-w-xl">
-                  Celebrate Your Timeless Connections
-                </h2>
-                <p className="text-brand-cream/85 text-sm leading-relaxed max-w-xl font-sans">
-                  Personalize coordinate bracelets, illuminated song plaques, and 24K gold preserved roses presented in signature velvet-lined keepsake boxes.
-                </p>
-                <div className="flex flex-wrap items-center justify-center gap-3 bg-brand-maroon/80 py-3 px-5 rounded-sm border border-brand-gold-bright/40 text-xs font-medium text-brand-cream">
-                  <span className="text-brand-gold-light uppercase tracking-wider text-[11px]">Privilege Code</span>
-                  <span className="bg-brand-gold-bright text-brand-maroon py-0.5 px-3 rounded-sm font-mono font-semibold tracking-wider">
-                    GIFT20
-                  </span>
-                  <span className="text-brand-cream/80">for 20% off with complimentary velvet packaging</span>
-                </div>
-                <motion.button
-                  whileHover={{ y: -2, scale: 1.02 }}
-                  whileTap={{ scale: 0.97 }}
-                  transition={ROYAL_SPRING}
-                  onClick={() => {
-                    const el = document.getElementById('custom-slots-section');
-                    if (el) el.scrollIntoView({ behavior: 'smooth' });
-                  }}
-                  className="mt-2 bg-brand-gold-bright hover:bg-brand-ivory text-brand-maroon text-xs font-semibold px-7 py-3 rounded-sm transition-colors cursor-pointer uppercase tracking-wider"
-                >
-                  Configure Custom Slots
-                </motion.button>
-              </div>
-            </motion.div>
-          </section>
+          {/* Royal Craftsmanship Multi-Layer Parallax Banner */}
+          <BespokePresentationBanner />
 
           {/* Fresh New Arrivals */}
           {newArrivals.length > 0 && (
@@ -573,8 +618,8 @@ export const Homepage: React.FC = () => {
       )}
 
       {/* 4. Patron Testimonials */}
-      <section className="bg-brand-blush/50 border-t border-brand-pink/75 py-14" id="testimonials">
-        <div className="max-w-7xl mx-auto px-4 md:px-6 w-full">
+      <section className="relative bg-brand-blush/65 backdrop-blur-[2px] border-t border-brand-pink/75 py-14" id="testimonials">
+        <div className="max-w-7xl mx-auto px-4 md:px-6 w-full relative z-10">
           <motion.div
             variants={fadeUpVariants}
             initial="hidden"
@@ -605,9 +650,9 @@ export const Homepage: React.FC = () => {
               <motion.div
                 key={t.id}
                 variants={staggerCardVariants}
-                whileHover={{ y: -3 }}
+                whileHover={{ y: -4 }}
                 transition={ROYAL_SPRING}
-                className="bg-brand-ivory p-6 rounded-sm border border-brand-pink hover:border-brand-gold transition-colors flex flex-col gap-4 justify-between"
+                className="bg-brand-ivory p-6 rounded-sm border border-brand-pink hover:border-brand-gold shadow-[0_12px_28px_-16px_rgba(74,14,30,0.16)] hover:shadow-[0_18px_36px_-16px_rgba(74,14,30,0.24)] transition-all flex flex-col gap-4 justify-between"
               >
                 <div className="flex gap-1 text-brand-gold-bright">
                   {[...Array(t.rating)].map((_, i) => (
@@ -636,6 +681,97 @@ export const Homepage: React.FC = () => {
         </div>
       </section>
     </div>
+  );
+};
+
+const BespokePresentationBanner: React.FC = () => {
+  const bannerRef = useRef<HTMLElement>(null);
+  const { scrollYProgress } = useScroll({
+    target: bannerRef,
+    offset: ['start end', 'end start'],
+  });
+  const smoothBanner = useSpring(scrollYProgress, ROYAL_SCROLL_SPRING);
+  const bgLayerY = useTransform(smoothBanner, [0, 1], [-32, 32]);
+  const bgRotate = useTransform(smoothBanner, [0, 1], [-14, 14]);
+  const fgCardY = useTransform(smoothBanner, [0, 1], [16, -16]);
+
+  return (
+    <section
+      ref={bannerRef}
+      className="w-full bg-brand-maroon text-brand-cream py-16 relative overflow-hidden border-b border-brand-gold/40"
+      id="countdown-banner"
+    >
+      {/* Background Depth Layer */}
+      <motion.div
+        aria-hidden="true"
+        style={{ y: bgLayerY, rotate: bgRotate }}
+        className="absolute inset-0 pointer-events-none flex items-center justify-center opacity-25"
+      >
+        <svg viewBox="0 0 600 600" fill="none" className="w-[520px] h-[520px] text-brand-gold-bright">
+          <circle cx="300" cy="300" r="270" stroke="currentColor" strokeWidth="1" strokeDasharray="5 7" />
+          <circle cx="300" cy="300" r="210" stroke="currentColor" strokeWidth="0.9" />
+          <rect
+            x="150"
+            y="150"
+            width="300"
+            height="300"
+            transform="rotate(45 300 300)"
+            stroke="currentColor"
+            strokeWidth="0.9"
+          />
+        </svg>
+      </motion.div>
+
+      {/* Foreground Floating Card Layer */}
+      <motion.div
+        style={{ y: fgCardY }}
+        variants={fadeUpVariants}
+        initial="hidden"
+        whileInView="visible"
+        viewport={VIEWPORT_ONCE}
+        className="max-w-4xl mx-auto px-4 relative z-10"
+      >
+        <div className="border border-brand-gold-bright/45 px-6 py-10 md:px-12 text-center flex flex-col items-center gap-4 bg-brand-wine/65 backdrop-blur-xs shadow-[0_24px_50px_-16px_rgba(0,0,0,0.58)]">
+          <motion.div
+            initial={{ scale: 0.85, opacity: 0 }}
+            whileInView={{ scale: 1, opacity: 1 }}
+            viewport={VIEWPORT_ONCE}
+            transition={{ duration: 0.5, ease: ROYAL_EASE }}
+            className="w-12 h-12 rounded-sm bg-brand-maroon flex items-center justify-center border border-brand-gold-bright/60"
+          >
+            <Crown size={22} className="text-brand-gold-bright" strokeWidth={1.6} />
+          </motion.div>
+          <p className="text-[11px] uppercase tracking-[0.22em] text-brand-gold-bright font-semibold">
+            Bespoke Presentation
+          </p>
+          <h2 className="font-serif text-3xl md:text-4xl font-semibold text-brand-ivory tracking-tight leading-snug max-w-xl">
+            Celebrate Your Timeless Connections
+          </h2>
+          <p className="text-brand-cream/85 text-sm leading-relaxed max-w-xl font-sans">
+            Personalize coordinate bracelets, illuminated song plaques, and 24K gold preserved roses presented in signature velvet-lined keepsake boxes.
+          </p>
+          <div className="flex flex-wrap items-center justify-center gap-3 bg-brand-maroon/85 py-3 px-5 rounded-sm border border-brand-gold-bright/40 text-xs font-medium text-brand-cream">
+            <span className="text-brand-gold-light uppercase tracking-wider text-[11px]">Privilege Code</span>
+            <span className="bg-brand-gold-bright text-brand-maroon py-0.5 px-3 rounded-sm font-mono font-semibold tracking-wider">
+              GIFT20
+            </span>
+            <span className="text-brand-cream/80">for 20% off with complimentary velvet packaging</span>
+          </div>
+          <motion.button
+            whileHover={{ y: -2, scale: 1.02 }}
+            whileTap={{ scale: 0.97 }}
+            transition={ROYAL_SPRING}
+            onClick={() => {
+              const el = document.getElementById('custom-slots-section');
+              if (el) el.scrollIntoView({ behavior: 'smooth' });
+            }}
+            className="mt-2 bg-brand-gold-bright hover:bg-brand-ivory text-brand-maroon text-xs font-semibold px-7 py-3 rounded-sm transition-colors cursor-pointer uppercase tracking-wider shadow-md"
+          >
+            Configure Custom Slots
+          </motion.button>
+        </div>
+      </motion.div>
+    </section>
   );
 };
 
@@ -690,9 +826,9 @@ export const ProductCard: React.FC<{ product: Product }> = ({ product }) => {
   return (
     <motion.div
       variants={staggerCardVariants}
-      whileHover={{ y: -4 }}
+      whileHover={{ y: -5 }}
       transition={ROYAL_SPRING}
-      className="group bg-brand-ivory rounded-sm overflow-hidden border border-brand-pink hover:border-brand-gold hover:shadow-md transition-colors duration-300 flex flex-col justify-between"
+      className="group relative z-10 bg-brand-ivory rounded-sm overflow-hidden border border-brand-pink hover:border-brand-gold shadow-[0_10px_26px_-14px_rgba(74,14,30,0.14)] hover:shadow-[0_18px_36px_-14px_rgba(74,14,30,0.24)] transition-all duration-300 flex flex-col justify-between"
       id={`product-card-${product.id}`}
     >
       <div className="flex flex-col bg-brand-cream/60">

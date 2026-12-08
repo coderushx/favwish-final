@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { Product, CartItem, Address, Order, Page, SortOption, FilterOptions, Personalization, CustomSlot } from '../types';
 import { MOCK_PRODUCTS } from '../data/products';
 import {
@@ -66,6 +66,15 @@ interface AppContextType {
   assignProductToSlot: (slotId: string, product: Product) => void;
   clearCustomSlot: (slotId: string) => void;
   addExtraCustomSlot: () => void;
+
+  isAdmin: boolean;
+  adminToken: string | null;
+  adminPasscodeConfigured: boolean;
+  adminPasscodeClaimed: boolean;
+  refreshAdminStatus: (overrideToken?: string | null) => Promise<void>;
+  claimAdminPasscode: (passcode: string) => Promise<{ success: boolean; error?: string }>;
+  unlockAdminPasscode: (passcode: string) => Promise<{ success: boolean; error?: string }>;
+  lockAdminSession: () => Promise<void>;
 }
 
 const defaultFilters: FilterOptions = {
@@ -184,7 +193,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   });
 
+  const [adminToken, setAdminToken] = useState<string | null>(null);
+  const [isAdmin, setIsAdmin] = useState<boolean>(false);
+  const [adminPasscodeConfigured, setAdminPasscodeConfigured] = useState<boolean>(false);
+  const [adminPasscodeClaimed, setAdminPasscodeClaimed] = useState<boolean>(false);
+
   const updateProductImages = (productId: string, newImages: string[]) => {
+    if (!isAdmin) return;
     const safeList = (newImages || [])
       .map((img) => sanitizeImageUrl(img))
       .filter((img): img is string => Boolean(img));
@@ -208,6 +223,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const addProduct = (newProduct: Product) => {
+    if (!isAdmin) return;
     const safeImg = sanitizeImageUrl(newProduct.image) || '/curated_gift_package.jpg';
     const safeImgs = (Array.isArray(newProduct.images) ? newProduct.images : [safeImg])
       .map((u) => sanitizeImageUrl(u))
@@ -267,6 +283,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [customSlots]);
 
   const assignProductToSlot = (slotId: string, product: Product) => {
+    if (!isAdmin) return;
     const safeSlotId = sanitizeText(slotId, 32);
     if (!safeSlotId) return;
 
@@ -298,6 +315,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const clearCustomSlot = (slotId: string) => {
+    if (!isAdmin) return;
     const targetSlot = customSlots.find(s => s.slotId === slotId);
     const removedProdId = targetSlot?.productId;
 
@@ -327,6 +345,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const addExtraCustomSlot = () => {
+    if (!isAdmin) return;
     setCustomSlots(prev => {
       if (prev.length >= 24) return prev;
       const nextNum = prev.reduce((max, s) => Math.max(max, s.slotNumber), 0) + 1;
@@ -482,6 +501,98 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
     return () => unsubscribe();
   }, []);
+
+  const refreshAdminStatus = useCallback(async (overrideToken?: string | null) => {
+    const activeToken = overrideToken !== undefined ? overrideToken : adminToken;
+    try {
+      const headers: Record<string, string> = {};
+      if (auth.currentUser) {
+        try {
+          const idToken = await auth.currentUser.getIdToken();
+          if (idToken) {
+            headers['Authorization'] = `Bearer ${idToken}`;
+          }
+        } catch {
+          // Ignore Firebase ID token fetch failure
+        }
+      }
+      if (activeToken) {
+        headers['X-Admin-Token'] = activeToken;
+      }
+
+      const res = await fetch('/api/admin/status', { headers });
+      if (!res.ok) return;
+      const data = await res.json();
+      setIsAdmin(Boolean(data.isAdmin));
+      setAdminPasscodeConfigured(Boolean(data.passcodeConfigured));
+      setAdminPasscodeClaimed(Boolean(data.claimed));
+      if (!data.isAdmin && activeToken) {
+        setAdminToken(null);
+      }
+    } catch {
+      // Keep current state on transient network failure
+    }
+  }, [adminToken]);
+
+  useEffect(() => {
+    refreshAdminStatus();
+  }, [currentUser.uid, currentUser.loggedIn, refreshAdminStatus]);
+
+  const claimAdminPasscode = async (passcode: string): Promise<{ success: boolean; error?: string }> => {
+    try {
+      const res = await fetch('/api/admin/claim', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ passcode }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.token) {
+        return { success: false, error: data?.error || 'Could not configure admin passcode.' };
+      }
+      setAdminToken(data.token);
+      setAdminPasscodeClaimed(true);
+      setIsAdmin(true);
+      return { success: true };
+    } catch {
+      return { success: false, error: 'Unable to reach verification server.' };
+    }
+  };
+
+  const unlockAdminPasscode = async (passcode: string): Promise<{ success: boolean; error?: string }> => {
+    try {
+      const res = await fetch('/api/admin/unlock', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ passcode }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.token) {
+        return { success: false, error: data?.error || 'Incorrect admin passcode.' };
+      }
+      setAdminToken(data.token);
+      setIsAdmin(true);
+      return { success: true };
+    } catch {
+      return { success: false, error: 'Unable to reach verification server.' };
+    }
+  };
+
+  const lockAdminSession = async () => {
+    const tokenToRevoke = adminToken;
+    setAdminToken(null);
+    setIsAdmin(false);
+    if (tokenToRevoke) {
+      try {
+        await fetch('/api/admin/logout', {
+          method: 'POST',
+          headers: { 'X-Admin-Token': tokenToRevoke },
+        });
+      } catch {
+        // Ignore logout request errors
+      }
+    }
+    await refreshAdminStatus(null);
+  };
 
   const setPage = (newPage: Page) => {
     setPageState(newPage);
@@ -717,6 +828,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   };
 
   const loginAsDemo = () => {
+    if (adminToken) {
+      fetch('/api/admin/logout', {
+        method: 'POST',
+        headers: { 'X-Admin-Token': adminToken },
+      }).catch(() => {});
+    }
+    setAdminToken(null);
+    setIsAdmin(false);
     localStorage.setItem('fc_demo_user', 'true');
     setCurrentUser({
       name: 'Lovely Guest (Demo Mode)',
@@ -735,6 +854,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     } catch (err) {
       console.warn('Sign Out notice:', err);
     }
+    await lockAdminSession();
     setCurrentUser({
       name: '',
       email: '',
@@ -824,7 +944,16 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         customSlots,
         assignProductToSlot,
         clearCustomSlot,
-        addExtraCustomSlot
+        addExtraCustomSlot,
+
+        isAdmin,
+        adminToken,
+        adminPasscodeConfigured,
+        adminPasscodeClaimed,
+        refreshAdminStatus,
+        claimAdminPasscode,
+        unlockAdminPasscode,
+        lockAdminSession
       }}
     >
       {children}
