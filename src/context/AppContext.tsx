@@ -140,6 +140,14 @@ const defaultCustomSlots: CustomSlot[] = Array.from({ length: 6 }, (_, i) => ({
   productId: null,
 }));
 
+const safeGetStorage = (key: string): string | null => {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+};
+
 const isArrayGuard = <T,>(v: unknown): v is T[] => Array.isArray(v);
 const isObjectGuard = (v: unknown): v is Record<string, string[]> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -149,12 +157,12 @@ const AppContext = createContext<AppContextType | undefined>(undefined);
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [products, setProducts] = useState<Product[]>(() => {
     const overrides = safeJsonParse<Record<string, string[]>>(
-      localStorage.getItem('fc_custom_products'),
+      safeGetStorage('fc_custom_products'),
       {},
       isObjectGuard
     );
     const userAdded = safeJsonParse<Product[]>(
-      localStorage.getItem('fc_user_added_products'),
+      safeGetStorage('fc_user_added_products'),
       [],
       isArrayGuard<Product>
     ).filter((p) => p && typeof p.id === 'string' && typeof p.name === 'string');
