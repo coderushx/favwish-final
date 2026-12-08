@@ -1,24 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none">
-  <!-- Velvet Burgundy Crest Seal -->
-  <rect x="3" y="3" width="58" height="58" rx="9" fill="#4A0E1E" stroke="#C69738" stroke-width="3" />
-  <rect x="7" y="7" width="50" height="50" rx="6" stroke="#C69738" stroke-opacity="0.35" stroke-width="1" />
-  <!-- Royal Gold Crown -->
-  <path
-    d="M17.5 41.5L14.5 23.5L24.5 30L32 18.5L39.5 30L49.5 23.5L46.5 41.5H17.5Z"
-    fill="#C69738"
-    fill-opacity="0.22"
-    stroke="#E2BC6B"
-    stroke-width="2.75"
-    stroke-linecap="round"
-    stroke-linejoin="round"
-  />
-  <path
-    d="M17.5 46H46.5"
-    stroke="#E2BC6B"
-    stroke-width="2.75"
-    stroke-linecap="round"
-  />
-  <circle cx="32" cy="17.5" r="2" fill="#E2BC6B" />
-  <circle cx="14.5" cy="22.5" r="1.8" fill="#E2BC6B" />
-  <circle cx="49.5" cy="22.5" r="1.8" fill="#E2BC6B" />
+  <!-- Exact FavWish Velvet Burgundy & Antique Gold Crest Seal -->
+  <rect x="3" y="3" width="58" height="58" rx="7" fill="#4A0E1E" stroke="#C69738" stroke-width="2.5" />
+  <!-- Exact Lucide Crown centered inside -->
+  <g transform="translate(14, 14) scale(1.5)" stroke="#C69738" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z" />
+    <path d="M5 21h14" />
+  </g>
 </svg>
