@@ -14,7 +14,9 @@ export const CartPage: React.FC = () => {
     viewProduct,
     promoApplied,
     applyPromo,
-    removePromo
+    removePromo,
+    t,
+    tCategory
   } = useApp();
 
   const [promoCode, setPromoCode] = useState('');
@@ -55,9 +57,9 @@ export const CartPage: React.FC = () => {
           <ShoppingBag size={30} strokeWidth={1.6} />
         </div>
         <div>
-          <h2 className="font-serif font-semibold text-2xl text-brand-maroon">Your Gifting Bag is Empty</h2>
+          <h2 className="font-serif font-semibold text-2xl text-brand-maroon">{t('emptyBagTitle')}</h2>
           <p className="text-sm text-brand-muted max-w-md mx-auto mt-2 leading-relaxed font-sans">
-            You haven't selected any keepsakes yet. Explore our curated collections to find something memorable.
+            {t('emptyBagDesc')}
           </p>
         </div>
         <motion.button
@@ -66,7 +68,7 @@ export const CartPage: React.FC = () => {
           onClick={() => setPage('shop')}
           className="bg-brand-maroon hover:bg-brand-wine text-brand-gold-light text-xs font-semibold px-7 py-3 rounded-sm border border-brand-gold/50 transition-colors uppercase tracking-wider cursor-pointer"
         >
-          Explore Gift Registry
+          {t('exploreGiftRegistry')}
         </motion.button>
       </motion.div>
     );
@@ -81,10 +83,10 @@ export const CartPage: React.FC = () => {
         className="mb-8"
       >
         <p className="text-[11px] uppercase tracking-[0.2em] text-brand-gold font-semibold mb-1">
-          Registry Bag
+          {t('registryBag')}
         </p>
         <h1 className="font-serif font-semibold text-2xl md:text-3xl text-brand-maroon">
-          Your Selected Keepsakes
+          {t('selectedKeepsakes')}
         </h1>
       </motion.div>
 
@@ -117,7 +119,7 @@ export const CartPage: React.FC = () => {
                       />
                       <div className="flex flex-col gap-1 max-w-md">
                         <span className="text-[10px] text-brand-gold font-semibold uppercase tracking-[0.14em]">
-                          {item.product.category}
+                          {tCategory(item.product.category)}
                         </span>
                         <h3
                           onClick={() => viewProduct(item.product.id)}
@@ -130,17 +132,17 @@ export const CartPage: React.FC = () => {
                           <div className="mt-1.5 p-2.5 bg-brand-blush/60 rounded-sm border border-brand-pink text-[11px] font-sans text-brand-dark flex flex-col gap-1">
                             {p.selectedColor && (
                               <span>
-                                <strong>Finish:</strong> {p.selectedColor}
+                                <strong>{t('finishLabel')}</strong> {p.selectedColor}
                               </span>
                             )}
                             {p.selectedSize && (
                               <span>
-                                <strong>Edition:</strong> {p.selectedSize}
+                                <strong>{t('editionLabel')}</strong> {p.selectedSize}
                               </span>
                             )}
                             {p.engravingText && (
                               <span className="text-brand-maroon font-medium">
-                                <strong>Engraving:</strong> "{p.engravingText}"
+                                <strong>{t('engravingLabel')}</strong> "{p.engravingText}"
                               </span>
                             )}
                           </div>
@@ -194,7 +196,7 @@ export const CartPage: React.FC = () => {
             onClick={() => setPage('shop')}
             className="flex items-center gap-1.5 text-xs text-brand-maroon hover:bg-brand-maroon hover:text-brand-cream font-semibold self-start mt-1 cursor-pointer bg-brand-ivory px-4 py-2 rounded-sm border border-brand-pink transition-colors"
           >
-            <ArrowLeft size={14} /> Continue Browsing
+            <ArrowLeft size={14} /> {t('continueBrowsing')}
           </motion.button>
         </div>
 
@@ -208,7 +210,7 @@ export const CartPage: React.FC = () => {
           {/* Promo Code */}
           <div className="bg-brand-ivory rounded-sm border border-brand-pink p-5 flex flex-col gap-3">
             <h3 className="font-serif font-semibold text-base text-brand-maroon flex items-center gap-1.5">
-              <Tag size={14} className="text-brand-gold" /> Privilege Coupon
+              <Tag size={14} className="text-brand-gold" /> {t('privilegeCoupon')}
             </h3>
 
             <AnimatePresence mode="wait">
@@ -221,14 +223,14 @@ export const CartPage: React.FC = () => {
                   className="bg-brand-blush border border-brand-gold/50 rounded-sm p-3 text-xs flex items-center justify-between"
                 >
                   <div className="text-brand-dark">
-                    <span className="font-semibold block text-brand-maroon font-mono">{promoApplied.code} Applied</span>
-                    Enjoying {promoApplied.discountPercentage}% discount.
+                    <span className="font-semibold block text-brand-maroon font-mono">{promoApplied.code} {t('appliedLabel')}</span>
+                    {promoApplied.discountPercentage}%
                   </div>
                   <button
                     onClick={removePromo}
                     className="text-brand-muted hover:text-brand-rose text-[11px] font-semibold underline cursor-pointer"
                   >
-                    Remove
+                    {t('removeLabel')}
                   </button>
                 </motion.div>
               ) : (
@@ -253,7 +255,7 @@ export const CartPage: React.FC = () => {
                     type="submit"
                     className="bg-brand-maroon hover:bg-brand-wine text-brand-cream font-semibold text-xs px-4 py-2 rounded-sm transition-colors cursor-pointer"
                   >
-                    Apply
+                    {t('applyLabel')}
                   </motion.button>
                 </motion.form>
               )}
@@ -285,25 +287,25 @@ export const CartPage: React.FC = () => {
           {/* Order Summary */}
           <div className="bg-brand-ivory rounded-sm border border-brand-pink p-6 flex flex-col gap-4 text-xs font-sans">
             <h3 className="font-serif font-semibold text-lg text-brand-maroon border-b border-brand-pink/60 pb-3">
-              Order Summary
+              {t('orderSummary')}
             </h3>
 
             <div className="flex justify-between text-brand-muted font-mono tabular-nums">
-              <span>Gift Subtotal</span>
+              <span>{t('giftSubtotal')}</span>
               <span>₹{subtotal}</span>
             </div>
 
             {promoApplied && (
               <div className="flex justify-between text-brand-rose font-mono tabular-nums">
-                <span>Privilege Discount ({promoApplied.discountPercentage}%)</span>
+                <span>{t('privilegeDiscount')} ({promoApplied.discountPercentage}%)</span>
                 <span>-₹{Math.round(discount)}</span>
               </div>
             )}
 
             <div className="flex justify-between text-brand-muted font-mono tabular-nums">
-              <span>Insured Delivery</span>
+              <span>{t('insuredDelivery')}</span>
               {shippingCost === 0 ? (
-                <span className="text-emerald-800 font-semibold font-sans">Complimentary</span>
+                <span className="text-emerald-800 font-semibold font-sans">{t('complimentary')}</span>
               ) : (
                 <span>₹{shippingCost}</span>
               )}
@@ -318,7 +320,7 @@ export const CartPage: React.FC = () => {
             <hr className="border-brand-pink/60" />
 
             <div className="flex justify-between text-sm font-semibold text-brand-maroon font-mono tabular-nums">
-              <span>Estimated Total</span>
+              <span>{t('estimatedTotal')}</span>
               <span className="text-base text-brand-maroon">₹{Math.round(total)}</span>
             </div>
 
@@ -328,17 +330,17 @@ export const CartPage: React.FC = () => {
               onClick={() => setPage('checkout')}
               className="w-full bg-brand-maroon hover:bg-brand-wine text-brand-gold-light font-semibold py-3.5 rounded-sm border border-brand-gold/50 transition-colors text-center uppercase tracking-wider mt-1 cursor-pointer"
             >
-              Proceed to Checkout
+              {t('proceedToCheckout')}
             </motion.button>
 
             <div className="flex flex-col gap-2 border-t border-brand-pink/50 pt-4 mt-1 text-[10px] text-brand-muted leading-normal">
               <span className="flex items-center gap-1.5">
                 <ShieldCheck size={14} className="text-brand-gold shrink-0" />
-                Simulated client-side checkout (no live currency charged)
+                {t('simulatedCheckoutNote')}
               </span>
               <span className="flex items-center gap-1.5">
                 <Gift size={14} className="text-brand-maroon shrink-0" />
-                Includes signature ribbons and velvet pouch packaging
+                {t('velvetPackagingNote')}
               </span>
             </div>
           </div>

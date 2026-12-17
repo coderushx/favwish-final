@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useApp } from '../context/AppContext';
-import { ShoppingBag, Search, User, Gift, Menu, X, ChevronDown, Crown, Plus } from 'lucide-react';
+import { ShoppingBag, Search, User, Gift, Menu, X, ChevronDown, Crown, Plus, Languages, Check } from 'lucide-react';
 import { CATEGORIES } from '../data/products';
 import { AddProductModal } from './AddProductModal';
 import { motion, AnimatePresence, useScroll, useSpring } from 'motion/react';
 import { ROYAL_EASE, ROYAL_SPRING, ROYAL_SCROLL_SPRING } from '../lib/motion';
+import { SUPPORTED_LANGUAGES } from '../lib/i18n';
 
 export const Header: React.FC = () => {
   const {
@@ -15,15 +16,24 @@ export const Header: React.FC = () => {
     setSearchQuery,
     updateFilters,
     currentUser,
-    logout
+    logout,
+    language,
+    setLanguage,
+    t,
+    tCategory,
+    tOccasion
   } = useApp();
 
   const [localSearch, setLocalSearch] = useState(searchQuery);
   const [selectedCat, setSelectedCat] = useState('All');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const [langMenuOpen, setLangMenuOpen] = useState(false);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const langMenuRef = useRef<HTMLDivElement>(null);
+
+  const currentLang = SUPPORTED_LANGUAGES.find((l) => l.code === language) || SUPPORTED_LANGUAGES[0];
 
   const { scrollYProgress } = useScroll();
   const smoothScrollProgress = useSpring(scrollYProgress, ROYAL_SCROLL_SPRING);
@@ -32,6 +42,26 @@ export const Header: React.FC = () => {
     const onScroll = () => setScrolled(window.scrollY > 12);
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  useEffect(() => {
+    const handleOutside = (e: MouseEvent) => {
+      if (langMenuRef.current && !langMenuRef.current.contains(e.target as Node)) {
+        setLangMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setLangMenuOpen(false);
+        setAccountMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
   }, []);
 
   const cartCount = cart.reduce((acc, item) => acc + item.quantity, 0);
@@ -70,7 +100,7 @@ export const Header: React.FC = () => {
       <div className="bg-brand-maroon text-[11px] text-brand-cream/95 py-1.5 px-4 text-center font-medium tracking-wide flex items-center justify-center gap-2 border-b border-brand-gold/40">
         <Crown size={12} className="text-brand-gold-bright shrink-0" />
         <span>
-          Complimentary Delivery Worldwide on Orders Over ₹999 · Use Code{' '}
+          {t('announcementPrefix')}{' '}
           <button
             type="button"
             onClick={() => setPage('cart')}
@@ -78,7 +108,7 @@ export const Header: React.FC = () => {
           >
             GIFT20
           </button>{' '}
-          for 20% Off
+          {t('announcementSuffix')}
         </span>
       </div>
 
@@ -99,7 +129,7 @@ export const Header: React.FC = () => {
               FavWish
             </h1>
             <span className="text-[8.5px] sm:text-[9.5px] uppercase tracking-[0.14em] text-brand-gold block mt-1 font-semibold leading-tight sm:whitespace-nowrap">
-              Make Every Moment Worth Gifting
+              {t('brandTagline')}
             </span>
           </div>
         </motion.div>
@@ -115,9 +145,9 @@ export const Header: React.FC = () => {
               onChange={(e) => setSelectedCat(e.target.value)}
               className="bg-brand-blush text-brand-maroon text-xs px-3 h-full pr-7 border-r border-brand-pink cursor-pointer font-semibold focus:outline-none appearance-none hover:bg-brand-gold-light/60 transition-colors"
             >
-              <option value="All">All Departments</option>
+              <option value="All">{t('allDepartments')}</option>
               {CATEGORIES.map(cat => (
-                <option key={cat} value={cat}>{cat}</option>
+                <option key={cat} value={cat}>{tCategory(cat)}</option>
               ))}
             </select>
             <ChevronDown size={12} className="absolute right-2 top-1/2 -translate-y-1/2 text-brand-maroon pointer-events-none" />
@@ -127,25 +157,99 @@ export const Header: React.FC = () => {
             maxLength={120}
             value={localSearch}
             onChange={(e) => setLocalSearch(e.target.value)}
-            placeholder="Search engraved keepsakes, marble mugs, bracelets, hampers..."
+            placeholder={t('searchPlaceholder')}
             className="flex-1 px-4 py-2 text-xs text-brand-dark bg-transparent placeholder:text-brand-muted/70 focus:outline-none"
           />
           <motion.button
             whileTap={{ scale: 0.95 }}
             type="submit"
             className="bg-brand-maroon hover:bg-brand-wine text-brand-cream px-5 flex items-center justify-center transition-colors cursor-pointer"
-            aria-label="Search gifts"
+            aria-label={t('searchAriaLabel')}
           >
             <Search size={16} />
           </motion.button>
         </form>
 
         {/* Navigation Actions */}
-        <div className="flex items-center gap-3 lg:gap-5 text-sm shrink-0">
+        <div className="flex items-center gap-2.5 lg:gap-4 text-sm shrink-0">
+          {/* Language Switcher */}
+          <div className="relative" ref={langMenuRef}>
+            <button
+              type="button"
+              id="header-language-switcher"
+              onClick={() => {
+                setLangMenuOpen((v) => !v);
+                setAccountMenuOpen(false);
+              }}
+              aria-label={t('languageLabel')}
+              aria-expanded={langMenuOpen}
+              className="flex items-center gap-1.5 text-xs font-semibold text-brand-maroon bg-brand-cream/80 hover:bg-brand-blush border border-brand-pink px-2.5 py-1.5 rounded-sm transition-colors cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <Languages size={14} className="text-brand-gold shrink-0" />
+              <span className="font-mono tracking-wider">{currentLang.shortCode}</span>
+              <ChevronDown
+                size={11}
+                className={`text-brand-gold transition-transform duration-200 ${langMenuOpen ? 'rotate-180' : ''}`}
+              />
+            </button>
+
+            <AnimatePresence>
+              {langMenuOpen && (
+                <motion.div
+                  initial={{ opacity: 0, y: -6, scale: 0.98 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  exit={{ opacity: 0, y: -6, scale: 0.98 }}
+                  transition={{ duration: 0.16, ease: ROYAL_EASE }}
+                  className="absolute right-0 mt-2 w-52 bg-brand-ivory text-brand-dark rounded-sm shadow-lg py-1.5 border border-brand-pink z-50"
+                  role="menu"
+                >
+                  <div className="px-3.5 py-1.5 border-b border-brand-pink/50">
+                    <span className="text-[10px] uppercase tracking-[0.16em] text-brand-gold font-semibold">
+                      {t('languageLabel')}
+                    </span>
+                  </div>
+                  {SUPPORTED_LANGUAGES.map((lang) => {
+                    const active = lang.code === language;
+                    return (
+                      <button
+                        key={lang.code}
+                        type="button"
+                        role="menuitem"
+                        onClick={() => {
+                          setLanguage(lang.code);
+                          setLangMenuOpen(false);
+                        }}
+                        className={`w-full text-left px-3.5 py-2 text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer ${
+                          active
+                            ? 'bg-brand-blush text-brand-maroon font-semibold'
+                            : 'hover:bg-brand-blush/60 text-brand-dark hover:text-brand-maroon'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2 min-w-0">
+                          <span className="font-mono text-[10px] text-brand-gold font-semibold w-5 shrink-0">
+                            {lang.shortCode}
+                          </span>
+                          <span className="truncate">{lang.nativeLabel}</span>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          {lang.englishLabel !== lang.nativeLabel && (
+                            <span className="text-[10px] text-brand-muted">{lang.englishLabel}</span>
+                          )}
+                          {active && <Check size={13} className="text-brand-maroon shrink-0" />}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </div>
+
           {/* Account Info */}
           <div className="relative">
             <button
               onClick={() => {
+                setLangMenuOpen(false);
                 if (currentUser.loggedIn) {
                   setAccountMenuOpen(!accountMenuOpen);
                 } else {
@@ -157,10 +261,10 @@ export const Header: React.FC = () => {
               <User size={19} className="text-brand-maroon" />
               <div className="hidden sm:block text-xs">
                 <span className="text-[10px] text-brand-muted block -mb-0.5 leading-none">
-                  {currentUser.loggedIn ? `Welcome, ${currentUser.name.split(' ')[0]}` : 'Sign In'}
+                  {currentUser.loggedIn ? `${t('welcomePrefix')} ${currentUser.name.split(' ')[0]}` : t('signIn')}
                 </span>
                 <span className="font-semibold flex items-center leading-tight text-brand-maroon">
-                  Account & Lists{' '}
+                  {t('accountAndLists')}{' '}
                   <ChevronDown
                     size={11}
                     className={`ml-0.5 text-brand-gold transition-transform duration-200 ${accountMenuOpen ? 'rotate-180' : ''}`}
@@ -179,7 +283,7 @@ export const Header: React.FC = () => {
                   className="absolute right-0 mt-2 w-56 bg-brand-ivory text-brand-dark rounded-sm shadow-lg py-2 border border-brand-pink z-50"
                 >
                   <div className="px-4 py-2 border-b border-brand-pink/50">
-                    <p className="text-[10px] uppercase tracking-wider text-brand-muted">Signed in as</p>
+                    <p className="text-[10px] uppercase tracking-wider text-brand-muted">{t('signedInAs')}</p>
                     <p className="text-xs font-semibold truncate text-brand-maroon mt-0.5">{currentUser.email}</p>
                   </div>
                   <button
@@ -189,7 +293,7 @@ export const Header: React.FC = () => {
                     }}
                     className="w-full text-left px-4 py-2 text-xs hover:bg-brand-blush text-brand-dark hover:text-brand-maroon cursor-pointer transition-colors"
                   >
-                    My Profile & History
+                    {t('myProfileAndHistory')}
                   </button>
                   <button
                     onClick={() => {
@@ -199,7 +303,7 @@ export const Header: React.FC = () => {
                     }}
                     className="w-full text-left px-4 py-2 text-xs hover:bg-brand-blush text-brand-dark hover:text-brand-maroon cursor-pointer transition-colors"
                   >
-                    Shop Best Gifts
+                    {t('shopBestGifts')}
                   </button>
                   <div className="border-t border-brand-pink/50 my-1"></div>
                   <button
@@ -210,7 +314,7 @@ export const Header: React.FC = () => {
                     }}
                     className="w-full text-left px-4 py-2 text-xs text-brand-rose hover:bg-brand-blush font-semibold cursor-pointer transition-colors"
                   >
-                    Sign Out
+                    {t('signOut')}
                   </button>
                 </motion.div>
               )}
@@ -232,7 +336,7 @@ export const Header: React.FC = () => {
               }
             }}
             className="hover:text-brand-rose text-brand-dark transition-colors relative p-1.5 flex flex-col items-center cursor-pointer whitespace-nowrap shrink-0"
-            title="Wishlist"
+            title={t('wishlist')}
           >
             <Gift size={20} className={wishlistCount > 0 ? 'fill-brand-rose text-brand-rose' : 'text-brand-maroon'} />
             <AnimatePresence mode="popLayout">
@@ -249,7 +353,7 @@ export const Header: React.FC = () => {
                 </motion.span>
               )}
             </AnimatePresence>
-            <span className="hidden lg:inline text-[10px] mt-0.5 text-brand-muted font-medium">Wishlist</span>
+            <span className="hidden lg:inline text-[10px] mt-0.5 text-brand-muted font-medium">{t('wishlist')}</span>
           </motion.button>
 
           {/* Add Product Button */}
@@ -260,10 +364,10 @@ export const Header: React.FC = () => {
             onClick={() => setIsAddModalOpen(true)}
             id="header-add-product-button"
             className="hidden sm:flex items-center gap-1.5 text-xs font-semibold text-brand-maroon bg-brand-gold-light/70 hover:bg-brand-gold-light border border-brand-gold/50 px-3 py-1.5 rounded-sm transition-colors cursor-pointer whitespace-nowrap shrink-0"
-            title="Add New Product"
+            title={t('addProduct')}
           >
             <Plus size={14} className="text-brand-maroon" />
-            <span className="hidden md:inline">Add Product</span>
+            <span className="hidden md:inline">{t('addProduct')}</span>
           </motion.button>
 
           {/* Cart Icon */}
@@ -271,7 +375,7 @@ export const Header: React.FC = () => {
             whileTap={{ scale: 0.92 }}
             onClick={() => setPage('cart')}
             className="hover:text-brand-rose text-brand-dark transition-colors relative p-1.5 flex flex-col items-center cursor-pointer whitespace-nowrap shrink-0"
-            title="Cart"
+            title={t('bag')}
           >
             <div className="relative">
               <ShoppingBag size={20} className="text-brand-gold" />
@@ -290,7 +394,7 @@ export const Header: React.FC = () => {
                 )}
               </AnimatePresence>
             </div>
-            <span className="hidden lg:inline text-[10px] mt-0.5 text-brand-muted font-medium">Bag</span>
+            <span className="hidden lg:inline text-[10px] mt-0.5 text-brand-muted font-medium">{t('bag')}</span>
           </motion.button>
 
           {/* Mobile Hamburger */}
@@ -310,26 +414,26 @@ export const Header: React.FC = () => {
           onClick={() => handleCategoryNavClick('All')}
           className="flex items-center gap-1.5 font-semibold hover:bg-brand-maroon hover:text-brand-cream cursor-pointer select-none py-1 px-3 rounded-sm bg-brand-ivory border border-brand-pink text-brand-maroon transition-colors whitespace-nowrap shrink-0"
         >
-          <Menu size={13} /> Shop All
+          <Menu size={13} /> {t('shopAll')}
         </button>
 
         <div className="h-4 w-px bg-brand-pink shrink-0"></div>
 
         <span className="text-[10px] uppercase font-semibold text-brand-gold tracking-[0.16em] shrink-0 whitespace-nowrap">
-          Occasions
+          {t('occasionsLabel')}
         </span>
 
         {[
-          { label: 'Birthday', filter: { occasions: ['Birthday'], categories: [], search: '' } },
-          { label: 'Friendship Day', filter: { occasions: ['Friendship Day'], categories: [], search: '' } },
-          { label: 'Anniversary', filter: { occasions: ['Anniversary'], categories: [], search: '' } },
-          { label: 'Compliment Gifts', filter: { occasions: ['Compliment Gifts'], categories: [], search: '' } },
-          { label: "Valentine's", filter: { occasions: ["Valentine's Day"], categories: [], search: '' } },
-          { label: 'Long Distance', filter: { occasions: ['Long Distance'], categories: [], search: '' } },
-          { label: 'Teddy Bears', filter: { categories: ['Teddy Bears'], occasions: [], search: '' } },
-        ].map(nav => (
+          { label: tOccasion('Birthday'), filter: { occasions: ['Birthday'], categories: [], search: '' } },
+          { label: tOccasion('Friendship Day'), filter: { occasions: ['Friendship Day'], categories: [], search: '' } },
+          { label: tOccasion('Anniversary'), filter: { occasions: ['Anniversary'], categories: [], search: '' } },
+          { label: tOccasion('Compliment Gifts'), filter: { occasions: ['Compliment Gifts'], categories: [], search: '' } },
+          { label: tOccasion("Valentine's"), filter: { occasions: ["Valentine's Day"], categories: [], search: '' } },
+          { label: tOccasion('Long Distance'), filter: { occasions: ['Long Distance'], categories: [], search: '' } },
+          { label: tCategory('Teddy Bears'), filter: { categories: ['Teddy Bears'], occasions: [], search: '' } },
+        ].map((nav, idx) => (
           <button
-            key={nav.label}
+            key={idx}
             onClick={() => {
               updateFilters(nav.filter);
               setSearchQuery('');
@@ -344,7 +448,7 @@ export const Header: React.FC = () => {
         <div className="h-4 w-px bg-brand-pink shrink-0"></div>
 
         <span className="text-[10px] uppercase font-semibold text-brand-muted tracking-[0.16em] shrink-0 whitespace-nowrap">
-          Collections
+          {t('collectionsLabel')}
         </span>
         {CATEGORIES.map(cat => (
           <button
@@ -352,7 +456,7 @@ export const Header: React.FC = () => {
             onClick={() => handleCategoryNavClick(cat)}
             className="hover:text-brand-maroon text-brand-muted cursor-pointer shrink-0 whitespace-nowrap py-1 px-1.5 transition-colors"
           >
-            {cat}
+            {tCategory(cat)}
           </button>
         ))}
       </div>
@@ -374,7 +478,7 @@ export const Header: React.FC = () => {
                   maxLength={120}
                   value={localSearch}
                   onChange={(e) => setLocalSearch(e.target.value)}
-                  placeholder="Search meaningful gifts..."
+                  placeholder={t('mobileSearchPlaceholder')}
                   className="flex-1 px-3 py-2 text-xs text-brand-dark bg-transparent focus:outline-none"
                 />
                 <button type="submit" className="bg-brand-maroon hover:bg-brand-wine text-brand-cream px-4 flex items-center justify-center">
@@ -384,7 +488,7 @@ export const Header: React.FC = () => {
 
               <div className="flex flex-col gap-2">
                 <span className="text-[10px] text-brand-gold uppercase tracking-[0.16em] font-semibold">
-                  Occasions & Collections
+                  {t('occasionsAndCollections')}
                 </span>
                 <div className="grid grid-cols-2 gap-2 text-xs">
                   <button
@@ -396,7 +500,7 @@ export const Header: React.FC = () => {
                     }}
                     className="text-left py-1.5 px-2 bg-brand-blush/50 border border-brand-pink/50 rounded-sm text-brand-maroon font-medium"
                   >
-                    Birthday Gifts
+                    {t('occBirthdayLabel')}
                   </button>
                   <button
                     onClick={() => {
@@ -407,7 +511,7 @@ export const Header: React.FC = () => {
                     }}
                     className="text-left py-1.5 px-2 bg-brand-blush/50 border border-brand-pink/50 rounded-sm text-brand-maroon font-medium"
                   >
-                    Teddy Bears
+                    {tCategory('Teddy Bears')}
                   </button>
                   <button
                     onClick={() => {
@@ -418,7 +522,7 @@ export const Header: React.FC = () => {
                     }}
                     className="text-left py-1.5 px-2 bg-brand-blush/50 border border-brand-pink/50 rounded-sm text-brand-maroon font-medium"
                   >
-                    Anniversary
+                    {tOccasion('Anniversary')}
                   </button>
                   <button
                     onClick={() => {
@@ -429,15 +533,15 @@ export const Header: React.FC = () => {
                     }}
                     className="text-left py-1.5 px-2 bg-brand-blush/50 border border-brand-pink/50 rounded-sm text-brand-maroon font-medium"
                   >
-                    Friendship Day
+                    {tOccasion('Friendship Day')}
                   </button>
                 </div>
 
                 <span className="text-[10px] text-brand-gold uppercase tracking-[0.16em] font-semibold mt-2">
-                  Departments
+                  {t('departments')}
                 </span>
                 <button onClick={() => handleCategoryNavClick('All')} className="text-left py-1 text-sm text-brand-maroon font-semibold">
-                  All Products
+                  {t('allProducts')}
                 </button>
                 {CATEGORIES.map(cat => (
                   <button
@@ -445,9 +549,34 @@ export const Header: React.FC = () => {
                     onClick={() => handleCategoryNavClick(cat)}
                     className="text-left py-1 text-xs text-brand-muted hover:text-brand-maroon"
                   >
-                    {cat}
+                    {tCategory(cat)}
                   </button>
                 ))}
+              </div>
+
+              <div className="border-t border-brand-pink/60 pt-3 flex flex-col gap-2">
+                <span className="text-[10px] text-brand-gold uppercase tracking-[0.16em] font-semibold">
+                  {t('languageLabel')}
+                </span>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {SUPPORTED_LANGUAGES.map((lang) => (
+                    <button
+                      key={lang.code}
+                      type="button"
+                      onClick={() => {
+                        setLanguage(lang.code);
+                        setMobileMenuOpen(false);
+                      }}
+                      className={`py-1.5 px-2 rounded-sm text-[11px] font-medium border text-center cursor-pointer transition-colors ${
+                        language === lang.code
+                          ? 'bg-brand-maroon text-brand-gold-light border-brand-maroon font-semibold'
+                          : 'bg-brand-blush/50 text-brand-maroon border-brand-pink/60'
+                      }`}
+                    >
+                      {lang.nativeLabel}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               <div className="border-t border-brand-pink/60 pt-3 flex flex-col gap-2">
@@ -455,21 +584,21 @@ export const Header: React.FC = () => {
                   onClick={() => { setIsAddModalOpen(true); setMobileMenuOpen(false); }}
                   className="text-left text-xs text-brand-maroon font-semibold flex items-center gap-1.5"
                 >
-                  <Plus size={14} /> Add Product
+                  <Plus size={14} /> {t('addProduct')}
                 </button>
                 {currentUser.loggedIn ? (
                   <>
-                    <span className="text-xs text-brand-muted">Signed in as: <strong className="text-brand-maroon">{currentUser.name}</strong></span>
+                    <span className="text-xs text-brand-muted">{t('signedInAs')}: <strong className="text-brand-maroon">{currentUser.name}</strong></span>
                     <button onClick={() => { setPage('account'); setMobileMenuOpen(false); }} className="text-left text-xs text-brand-maroon font-semibold">
-                      Profile & Wishlist
+                      {t('profileAndWishlist')}
                     </button>
                     <button onClick={() => { logout(); setPage('home'); setMobileMenuOpen(false); }} className="text-left text-xs text-brand-rose font-semibold">
-                      Sign Out
+                      {t('signOut')}
                     </button>
                   </>
                 ) : (
                   <button onClick={() => { setPage('account'); setMobileMenuOpen(false); }} className="text-left text-xs font-semibold text-brand-maroon">
-                    Sign In / Register
+                    {t('signInRegister')}
                   </button>
                 )}
               </div>

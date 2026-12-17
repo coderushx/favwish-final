@@ -33,7 +33,9 @@ export const ProductDetail: React.FC = () => {
     setPage,
     updateProductImages,
     isAdmin,
-    adminToken
+    adminToken,
+    t,
+    tCategory
   } = useApp();
 
   const product = products.find(p => p.id === selectedProductId);
@@ -47,14 +49,14 @@ export const ProductDetail: React.FC = () => {
         className="max-w-7xl mx-auto px-4 py-16 text-center"
       >
         <AlertCircle size={44} className="text-brand-rose mx-auto mb-4" />
-        <h2 className="font-serif font-semibold text-2xl text-brand-maroon">Product Not Found</h2>
-        <p className="text-sm text-brand-muted mt-2 mb-6">The requested keepsake was not found in our registry.</p>
+        <h2 className="font-serif font-semibold text-2xl text-brand-maroon">{t('productNotFound')}</h2>
+        <p className="text-sm text-brand-muted mt-2 mb-6">{t('productNotFoundDesc')}</p>
         <motion.button
           whileTap={{ scale: 0.97 }}
           onClick={() => setPage('shop')}
           className="bg-brand-maroon text-brand-cream text-xs font-semibold px-6 py-2.5 rounded-sm hover:bg-brand-wine transition-colors cursor-pointer"
         >
-          Return to Catalog
+          {t('returnToCatalog')}
         </motion.button>
       </motion.div>
     );
@@ -284,9 +286,9 @@ export const ProductDetail: React.FC = () => {
     <div className="max-w-7xl mx-auto px-4 md:px-6 py-8" id="product-detail-page">
       {/* Breadcrumb */}
       <nav className="flex items-center gap-1.5 text-xs text-brand-muted mb-6">
-        <span className="hover:text-brand-maroon cursor-pointer transition-colors" onClick={() => setPage('home')}>Home</span>
+        <span className="hover:text-brand-maroon cursor-pointer transition-colors" onClick={() => setPage('home')}>{t('home')}</span>
         <ChevronRight size={12} />
-        <span className="hover:text-brand-maroon cursor-pointer transition-colors" onClick={() => setPage('shop')}>Registry Catalog</span>
+        <span className="hover:text-brand-maroon cursor-pointer transition-colors" onClick={() => setPage('shop')}>{t('registryCatalog')}</span>
         <ChevronRight size={12} />
         <span className="text-brand-maroon font-semibold truncate">{product.name}</span>
       </nav>
@@ -327,7 +329,7 @@ export const ProductDetail: React.FC = () => {
 
             {discountPercentage > 0 && (
               <span className="absolute top-3.5 left-3.5 bg-brand-maroon text-brand-gold-light font-semibold text-[10px] uppercase tracking-[0.14em] py-1 px-2.5 rounded-sm border border-brand-gold/40 z-10">
-                Save {discountPercentage}%
+                {t('savePercent')} {discountPercentage}%
               </span>
             )}
 
@@ -436,7 +438,7 @@ export const ProductDetail: React.FC = () => {
         >
           <div>
             <span className="text-[11px] text-brand-gold font-semibold uppercase tracking-[0.2em]">
-              {product.category}
+              {tCategory(product.category)}
             </span>
             <h1 className="font-serif font-semibold text-2xl md:text-4xl text-brand-maroon mt-1.5 leading-tight">
               {product.name}
@@ -453,7 +455,7 @@ export const ProductDetail: React.FC = () => {
                 ))}
               </div>
               <span className="text-xs text-brand-muted font-mono font-medium tabular-nums">
-                {product.rating} ({localReviews?.length || product.reviewsCount || 0} reviews)
+                {product.rating} ({localReviews?.length || product.reviewsCount || 0} {t('reviewsLabel')})
               </span>
               <span className="text-brand-pink">·</span>
               <span className={`text-xs font-semibold uppercase tracking-wider ${
@@ -461,7 +463,13 @@ export const ProductDetail: React.FC = () => {
                   ? 'text-brand-rose'
                   : 'text-emerald-800'
               }`}>
-                {product.availability || 'In Stock'}
+                {(product.availability || 'In Stock').toLowerCase().includes('out')
+                  ? t('outOfStock')
+                  : (product.availability || '').toLowerCase().includes('made')
+                    ? t('madeToOrder')
+                    : (product.availability || '').toLowerCase().includes('pre')
+                      ? t('preOrder')
+                      : t('inStock')}
               </span>
             </div>
           </div>
@@ -480,7 +488,7 @@ export const ProductDetail: React.FC = () => {
             </div>
             {product.originalPrice > product.price && (
               <span className="text-xs text-brand-maroon font-semibold bg-brand-gold-light border border-brand-gold/40 py-1 px-2.5 rounded-sm font-mono tabular-nums">
-                Save ₹{product.originalPrice - product.price} ({discountPercentage}%)
+                {t('savePercent')} ₹{product.originalPrice - product.price} ({discountPercentage}%)
               </span>
             )}
           </div>
@@ -494,13 +502,13 @@ export const ProductDetail: React.FC = () => {
           {/* Personalization Box */}
           <div className="bg-brand-ivory p-5 rounded-sm border border-brand-pink flex flex-col gap-4">
             <h3 className="font-serif font-semibold text-lg text-brand-maroon flex items-center gap-2">
-              <Feather size={15} className="text-brand-gold" /> Personalize Your Keepsake
+              <Feather size={15} className="text-brand-gold" /> {t('personalizeYourKeepsake')}
             </h3>
 
             {product.colorAvailable && product.colors && (
               <div className="flex flex-col gap-1.5">
                 <span className="text-[11px] text-brand-muted font-semibold uppercase tracking-wider flex justify-between">
-                  <span>1. Select Color Finish:</span>
+                  <span>{t('selectColorFinish')}</span>
                   <span className="text-brand-maroon font-semibold capitalize">{selectedColor}</span>
                 </span>
                 <div className="flex gap-2">
@@ -527,7 +535,7 @@ export const ProductDetail: React.FC = () => {
             {product.sizeAvailable && product.sizes && (
               <div className="flex flex-col gap-1.5">
                 <span className="text-[11px] text-brand-muted font-semibold uppercase tracking-wider flex justify-between">
-                  <span>2. Select Edition Size:</span>
+                  <span>{t('selectEditionSize')}</span>
                   <span className="text-brand-maroon font-semibold">{selectedSize}</span>
                 </span>
                 <div className="flex flex-wrap gap-2">
@@ -552,9 +560,9 @@ export const ProductDetail: React.FC = () => {
             {product.engravingAvailable && (
               <div className="flex flex-col gap-1.5">
                 <label className="text-[11px] text-brand-muted font-semibold uppercase tracking-wider flex justify-between items-center">
-                  <span>3. Custom Engraving / Inscription:</span>
+                  <span>{t('customEngravingInscription')}</span>
                   <span className={`font-mono text-[10px] ${engravingText.length > 20 ? 'text-brand-rose font-semibold' : 'text-brand-muted'}`}>
-                    {engravingText.length}/25 Chars
+                    {engravingText.length}/25 {t('charsLabel')}
                   </span>
                 </label>
                 <input
@@ -562,11 +570,11 @@ export const ProductDetail: React.FC = () => {
                   maxLength={25}
                   value={engravingText}
                   onChange={(e) => setEngravingText(e.target.value)}
-                  placeholder="e.g. To My Forever Love (Names / Date)"
+                  placeholder={t('engravingPlaceholder')}
                   className="w-full text-xs px-3.5 py-2.5 rounded-sm border border-brand-pink focus:outline-none focus:border-brand-gold bg-brand-cream/60 text-brand-dark font-medium tracking-wide"
                 />
                 <span className="text-[10px] text-brand-muted">
-                  Precision laser engraving on fine wood or metal with classic detailing.
+                  {t('engravingHint')}
                 </span>
               </div>
             )}
@@ -600,7 +608,7 @@ export const ProductDetail: React.FC = () => {
                 onClick={handleAddToCart}
                 className="flex-1 bg-brand-ivory hover:bg-brand-blush text-brand-maroon font-semibold text-xs py-3.5 rounded-sm border border-brand-maroon transition-colors cursor-pointer text-center uppercase tracking-wider"
               >
-                Add To Cart
+                {t('addToCart')}
               </motion.button>
 
               <motion.button
@@ -609,7 +617,7 @@ export const ProductDetail: React.FC = () => {
                 onClick={handleBuyNow}
                 className="flex-1 bg-brand-maroon hover:bg-brand-wine text-brand-gold-light font-semibold text-xs py-3.5 rounded-sm transition-colors cursor-pointer text-center uppercase tracking-wider border border-brand-gold/50"
               >
-                Buy Now
+                {t('buyNow')}
               </motion.button>
 
               <motion.button
@@ -620,7 +628,7 @@ export const ProductDetail: React.FC = () => {
                     ? 'bg-brand-maroon text-brand-gold-bright border-brand-maroon'
                     : 'bg-brand-ivory text-brand-maroon border-brand-pink hover:border-brand-gold'
                 }`}
-                title="Save to Wishlist"
+                title={t('wishlist')}
               >
                 <Gift size={18} className={liked ? 'fill-brand-gold-bright' : ''} />
               </motion.button>
@@ -631,18 +639,18 @@ export const ProductDetail: React.FC = () => {
           <div className="grid grid-cols-3 gap-2 text-center mt-2 border-t border-brand-pink/60 pt-4">
             <div className="flex flex-col items-center gap-1">
               <Truck size={16} className="text-brand-maroon" />
-              <span className="text-[10px] text-brand-maroon font-semibold uppercase tracking-wider">Free Shipping</span>
-              <span className="text-[10px] text-brand-muted">Orders over ₹999</span>
+              <span className="text-[10px] text-brand-maroon font-semibold uppercase tracking-wider">{t('freeShippingTitle')}</span>
+              <span className="text-[10px] text-brand-muted">{t('freeShippingSub')}</span>
             </div>
             <div className="flex flex-col items-center gap-1 border-l border-r border-brand-pink/60">
               <ShieldCheck size={16} className="text-brand-gold" />
-              <span className="text-[10px] text-brand-maroon font-semibold uppercase tracking-wider">Heirloom Grade</span>
-              <span className="text-[10px] text-brand-muted">Tarnish-Free Finish</span>
+              <span className="text-[10px] text-brand-maroon font-semibold uppercase tracking-wider">{t('heirloomGradeTitle')}</span>
+              <span className="text-[10px] text-brand-muted">{t('heirloomGradeSub')}</span>
             </div>
             <div className="flex flex-col items-center gap-1">
               <Star size={16} className="text-brand-gold-bright fill-brand-gold-bright" />
-              <span className="text-[10px] text-brand-maroon font-semibold uppercase tracking-wider">Patron Vetted</span>
-              <span className="text-[10px] text-brand-muted">4.8+ Average Rating</span>
+              <span className="text-[10px] text-brand-maroon font-semibold uppercase tracking-wider">{t('patronVettedTitle')}</span>
+              <span className="text-[10px] text-brand-muted">{t('patronVettedSub')}</span>
             </div>
           </div>
         </motion.div>
@@ -652,10 +660,10 @@ export const ProductDetail: React.FC = () => {
       <section className="bg-brand-ivory rounded-sm border border-brand-pink overflow-hidden mb-12" id="details-tabs">
         <div className="flex border-b border-brand-pink/70 bg-brand-blush/50 overflow-x-auto scrollbar-none relative">
           {[
-            { id: 'desc', label: 'Craft & Story' },
-            { id: 'specs', label: 'Specifications' },
-            { id: 'shipping', label: 'Gift Wrap & Delivery' },
-            { id: 'reviews', label: `Patron Reviews (${localReviews?.length || product.reviewsCount || 0})` },
+            { id: 'desc', label: t('tabCraftStory') },
+            { id: 'specs', label: t('tabSpecs') },
+            { id: 'shipping', label: t('tabShipping') },
+            { id: 'reviews', label: `${t('tabReviews')} (${localReviews?.length || product.reviewsCount || 0})` },
           ].map(tab => {
             const active = activeTab === tab.id;
             return (
@@ -761,10 +769,10 @@ export const ProductDetail: React.FC = () => {
                 className="grid grid-cols-1 lg:grid-cols-12 gap-8 font-sans"
               >
                 <div className="lg:col-span-4 bg-brand-blush/50 p-5 rounded-sm border border-brand-pink self-start flex flex-col gap-3">
-                  <h4 className="text-brand-maroon font-serif font-semibold text-base">Patron Rating</h4>
+                  <h4 className="text-brand-maroon font-serif font-semibold text-base">{t('patronRating')}</h4>
                   <div className="flex items-baseline gap-2">
                     <span className="text-3xl font-semibold text-brand-maroon font-mono tabular-nums">{product.rating}</span>
-                    <span className="text-xs text-brand-muted">out of 5 stars</span>
+                    <span className="text-xs text-brand-muted">{t('outOf5Stars')}</span>
                   </div>
                   <div className="flex text-brand-gold-bright">
                     {[...Array(5)].map((_, i) => (
@@ -783,7 +791,7 @@ export const ProductDetail: React.FC = () => {
                 <div className="lg:col-span-8 flex flex-col gap-6">
                   <div className="bg-brand-cream/70 p-5 rounded-sm border border-brand-pink">
                     <h4 className="text-brand-maroon font-semibold text-xs uppercase tracking-wider mb-3">
-                      Share Your Review
+                      {t('shareYourReview')}
                     </h4>
 
                     {reviewSuccess ? (
@@ -839,7 +847,7 @@ export const ProductDetail: React.FC = () => {
                           type="submit"
                           className="bg-brand-maroon hover:bg-brand-wine text-brand-cream text-xs font-semibold py-2 px-5 rounded-sm transition-colors cursor-pointer self-end"
                         >
-                          Publish Review
+                          {t('publishReview')}
                         </motion.button>
                       </form>
                     )}
@@ -891,7 +899,7 @@ export const ProductDetail: React.FC = () => {
       {recommendations.length > 0 && (
         <section id="recommendations">
           <h2 className="font-serif font-semibold text-2xl text-brand-maroon tracking-tight mb-6">
-            Complementary Keepsakes
+            {t('complementaryKeepsakes')}
           </h2>
           <motion.div
             variants={staggerGridVariants}

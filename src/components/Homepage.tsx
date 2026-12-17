@@ -27,45 +27,62 @@ import {
   staggerCardVariants
 } from '../lib/motion';
 import { sanitizeExternalLink, sanitizeImageUrl } from '../lib/sanitize';
+import { TranslationKeys } from '../lib/i18n';
 
-const HERO_SLIDES = [
+const HERO_SLIDES: Array<{
+  id: number;
+  titleKey: TranslationKeys;
+  subtitleKey: TranslationKeys;
+  descKey: TranslationKeys;
+  taglineKey: TranslationKeys;
+  ctaKey: TranslationKeys;
+  category: string;
+  bgImage: string;
+}> = [
   {
     id: 1,
-    title: 'Ultimate Care Packages',
-    subtitle: 'Curated Gift Hampers',
-    description: 'Sandblasted crystal wine glasses, hand-crafted chocolates, and organic soy aromatherapy in an heirloom presentation box.',
-    tagline: 'Signature Royal Presentation Box Included',
-    cta: 'View Gift Hampers',
+    titleKey: 'hero1Title',
+    subtitleKey: 'hero1Subtitle',
+    descKey: 'hero1Desc',
+    taglineKey: 'hero1Tagline',
+    ctaKey: 'hero1Cta',
     category: 'Personalized Gifts',
     bgImage: '/curated_gift_package.jpg'
   },
   {
     id: 2,
-    title: 'Tokens of Forever Love',
-    subtitle: 'Handcrafted Romance',
-    description: 'Thoughtfully crafted keepsakes and personalized tokens designed to honor your most cherished bonds.',
-    tagline: 'Complimentary Precision Laser Engraving',
-    cta: 'Explore Collection',
+    titleKey: 'hero2Title',
+    subtitleKey: 'hero2Subtitle',
+    descKey: 'hero2Desc',
+    taglineKey: 'hero2Tagline',
+    ctaKey: 'hero2Cta',
     category: 'Personalized Gifts',
     bgImage: '/lovely_puzzle_2_heart.jpg'
   },
   {
     id: 3,
-    title: 'Unforgettable Moments',
-    subtitle: 'Timeless Surprises',
-    description: 'Distinguished surprise gifts and keepsake editions tailored to elevate birthdays, anniversaries, and milestones.',
-    tagline: 'Velvet Gift Wrapping & Express Dispatch',
-    cta: 'Discover Gifts',
+    titleKey: 'hero3Title',
+    subtitleKey: 'hero3Subtitle',
+    descKey: 'hero3Desc',
+    taglineKey: 'hero3Tagline',
+    ctaKey: 'hero3Cta',
     category: 'Anniversary Gifts',
     bgImage: '/anniversary_gift.jpg'
   }
 ];
 
-const CATEGORY_INFOS = [
-  { name: "Valentine's Day", type: 'occasion', count: 'Special Edition', img: '/love_pearl_pink.jpg', desc: 'Love Pearl Wish Kit with cultured pearl & pendant', tag: 'Cherished' },
-  { name: 'Long Distance', type: 'occasion', count: 'Bridging Miles', img: '/lovely_puzzle_2_heart.jpg', desc: 'Interlocking wooden heart puzzle connecting across miles', tag: 'Signature' },
-  { name: 'Anniversary', type: 'occasion', count: 'Milestone Token', img: '/anniversary_gift.jpg', desc: 'Heirloom milestone tokens and timeless keepsakes', tag: 'Heritage' },
-  { name: 'Personalized Gifts', type: 'category', count: 'Handcrafted', img: '/things_box_open.jpg', desc: 'Handcrafted wooden surprise gift sets and scrolls', tag: 'Bestseller' }
+const CATEGORY_INFOS: Array<{
+  name: string;
+  type: 'occasion' | 'category';
+  countKey: TranslationKeys;
+  img: string;
+  descKey: TranslationKeys;
+  tagKey: TranslationKeys;
+}> = [
+  { name: "Valentine's Day", type: 'occasion', countKey: 'colValCount', img: '/love_pearl_pink.jpg', descKey: 'colValDesc', tagKey: 'colValTag' },
+  { name: 'Long Distance', type: 'occasion', countKey: 'colLdCount', img: '/lovely_puzzle_2_heart.jpg', descKey: 'colLdDesc', tagKey: 'colLdTag' },
+  { name: 'Anniversary', type: 'occasion', countKey: 'colAnnCount', img: '/anniversary_gift.jpg', descKey: 'colAnnDesc', tagKey: 'colAnnTag' },
+  { name: 'Personalized Gifts', type: 'category', countKey: 'colPersCount', img: '/things_box_open.jpg', descKey: 'colPersDesc', tagKey: 'colPersTag' }
 ];
 
 const REVIEWS_TESTIMONIALS = [
@@ -96,7 +113,7 @@ const REVIEWS_TESTIMONIALS = [
 ];
 
 export const Homepage: React.FC = () => {
-  const { products, setPage, updateFilters, setSearchQuery } = useApp();
+  const { products, setPage, updateFilters, setSearchQuery, t, tCategory, tOccasion } = useApp();
   const [currentSlide, setCurrentSlide] = useState(0);
 
   const heroRef = useRef<HTMLElement>(null);
@@ -222,7 +239,7 @@ export const Homepage: React.FC = () => {
                         transition={{ duration: 0.5, delay: 0.2, ease: ROYAL_EASE }}
                         className="w-6 h-px bg-brand-gold-bright/75 origin-left"
                       />
-                      <span>{slide.subtitle}</span>
+                      <span>{t(slide.subtitleKey)}</span>
                     </motion.div>
 
                     <motion.h2
@@ -232,7 +249,7 @@ export const Homepage: React.FC = () => {
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ duration: 0.55, delay: 0.22, ease: ROYAL_EASE }}
                     >
-                      {slide.title}
+                      {t(slide.titleKey)}
                     </motion.h2>
 
                     <motion.p
@@ -241,7 +258,7 @@ export const Homepage: React.FC = () => {
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ duration: 0.5, delay: 0.32, ease: ROYAL_EASE }}
                     >
-                      {slide.description}
+                      {t(slide.descKey)}
                     </motion.p>
 
                     <motion.p
@@ -251,7 +268,7 @@ export const Homepage: React.FC = () => {
                       transition={{ duration: 0.45, delay: 0.42, ease: ROYAL_EASE }}
                     >
                       <Crown size={13} className="text-brand-gold-bright shrink-0" />
-                      <span>{slide.tagline}</span>
+                      <span>{t(slide.taglineKey)}</span>
                     </motion.p>
 
                     <motion.button
@@ -263,7 +280,7 @@ export const Homepage: React.FC = () => {
                       initial={{ opacity: 0, y: 16 }}
                       animate={{ opacity: 1, y: 0 }}
                     >
-                      {slide.cta} →
+                      {t(slide.ctaKey)} →
                     </motion.button>
                   </motion.div>
 
@@ -284,7 +301,7 @@ export const Homepage: React.FC = () => {
                       <div className="aspect-[4/3] w-full overflow-hidden rounded-sm bg-[#FAF7F0] border border-brand-pink/80">
                         <img
                           src={slide.bgImage}
-                          alt={slide.title}
+                          alt={t(slide.titleKey)}
                           referrerPolicy="no-referrer"
                           className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                         />
@@ -292,10 +309,10 @@ export const Homepage: React.FC = () => {
                       <div className="pt-3 px-1 flex items-center justify-between gap-2">
                         <div>
                           <span className="text-[10px] uppercase tracking-[0.16em] text-brand-gold font-semibold block">
-                            {slide.subtitle}
+                            {t(slide.subtitleKey)}
                           </span>
                           <span className="font-serif font-semibold text-base text-brand-maroon leading-snug block">
-                            {slide.title}
+                            {t(slide.titleKey)}
                           </span>
                         </div>
                         <span className="text-brand-maroon font-semibold text-xs group-hover:translate-x-1 transition-transform">
@@ -370,14 +387,14 @@ export const Homepage: React.FC = () => {
           className="relative z-10 text-center mb-8"
         >
           <p className="text-[11px] uppercase font-semibold tracking-[0.22em] text-brand-gold mb-2">
-            Curated Gifting Editions
+            {t('curatedGiftingEditions')}
           </p>
           <h2 className="text-3xl md:text-4xl font-serif font-semibold text-brand-maroon tracking-tight">
-            Collections for Every Milestone
+            {t('collectionsForEveryMilestone')}
           </h2>
           <div className="w-16 h-px bg-brand-gold/50 mx-auto my-3" />
           <p className="text-xs text-brand-muted max-w-lg mx-auto font-sans leading-relaxed">
-            Explore heirloom-inspired keepsakes thoughtfully assembled for Birthdays, Friendship Day, Anniversaries, Compliment Gifts, and Long Distance surprises.
+            {t('collectionsIntro')}
           </p>
         </motion.div>
 
@@ -389,43 +406,44 @@ export const Homepage: React.FC = () => {
             viewport={VIEWPORT_ONCE}
             className="grid grid-cols-2 lg:grid-cols-4 gap-5"
           >
-            {CATEGORY_INFOS.map((cat) => (
-              <motion.div
-                key={cat.name}
-                variants={staggerCardVariants}
-                whileHover={{ y: -5 }}
-                whileTap={{ scale: 0.99 }}
-                transition={ROYAL_SPRING}
-                onClick={() => handleCollectionClick(cat)}
-                className="group bg-brand-ivory rounded-sm border border-brand-pink overflow-hidden hover:border-brand-gold shadow-[0_12px_28px_-16px_rgba(74,14,30,0.16)] hover:shadow-[0_18px_38px_-16px_rgba(74,14,30,0.24)] transition-all duration-300 cursor-pointer flex flex-col"
-              >
-                <div className="h-36 overflow-hidden relative bg-brand-blush">
-                  <img
-                    src={cat.img}
-                    alt={cat.name}
-                    className="w-full h-full object-cover group-hover:scale-106 transition-transform duration-500 ease-out"
-                    loading="lazy"
-                  />
-                  <div className="absolute inset-0 bg-brand-maroon/15 group-hover:bg-transparent transition-colors duration-300" />
-                  {cat.tag && (
+            {CATEGORY_INFOS.map((cat) => {
+              const displayName = cat.type === 'occasion' ? tOccasion(cat.name) : tCategory(cat.name);
+              return (
+                <motion.div
+                  key={cat.name}
+                  variants={staggerCardVariants}
+                  whileHover={{ y: -5 }}
+                  whileTap={{ scale: 0.99 }}
+                  transition={ROYAL_SPRING}
+                  onClick={() => handleCollectionClick(cat)}
+                  className="group bg-brand-ivory rounded-sm border border-brand-pink overflow-hidden hover:border-brand-gold shadow-[0_12px_28px_-16px_rgba(74,14,30,0.16)] hover:shadow-[0_18px_38px_-16px_rgba(74,14,30,0.24)] transition-all duration-300 cursor-pointer flex flex-col"
+                >
+                  <div className="h-36 overflow-hidden relative bg-brand-blush">
+                    <img
+                      src={cat.img}
+                      alt={displayName}
+                      className="w-full h-full object-cover group-hover:scale-106 transition-transform duration-500 ease-out"
+                      loading="lazy"
+                    />
+                    <div className="absolute inset-0 bg-brand-maroon/15 group-hover:bg-transparent transition-colors duration-300" />
                     <span className="absolute top-2.5 right-2.5 bg-brand-maroon text-brand-gold-light font-semibold text-[9px] px-2 py-0.5 rounded-sm uppercase tracking-[0.14em] border border-brand-gold/40">
-                      {cat.tag}
+                      {t(cat.tagKey)}
                     </span>
-                  )}
-                </div>
-                <div className="p-4 flex-1 flex flex-col border-t border-brand-pink/60">
-                  <span className="text-[10px] text-brand-gold uppercase tracking-[0.16em] font-semibold">
-                    {cat.count}
-                  </span>
-                  <h3 className="font-serif font-semibold text-lg text-brand-maroon group-hover:text-brand-rose transition-colors mt-0.5">
-                    {cat.name}
-                  </h3>
-                  <p className="text-[11px] text-brand-muted font-sans mt-2 pt-2 border-t border-brand-pink/50 leading-relaxed">
-                    {cat.desc}
-                  </p>
-                </div>
-              </motion.div>
-            ))}
+                  </div>
+                  <div className="p-4 flex-1 flex flex-col border-t border-brand-pink/60">
+                    <span className="text-[10px] text-brand-gold uppercase tracking-[0.16em] font-semibold">
+                      {t(cat.countKey)}
+                    </span>
+                    <h3 className="font-serif font-semibold text-lg text-brand-maroon group-hover:text-brand-rose transition-colors mt-0.5">
+                      {displayName}
+                    </h3>
+                    <p className="text-[11px] text-brand-muted font-sans mt-2 pt-2 border-t border-brand-pink/50 leading-relaxed">
+                      {t(cat.descKey)}
+                    </p>
+                  </div>
+                </motion.div>
+              );
+            })}
           </motion.div>
 
           {/* Occasion Cards Row */}
@@ -439,32 +457,32 @@ export const Homepage: React.FC = () => {
           >
             {[
               {
-                label: 'Birthday Gifts',
+                label: t('occBirthdayLabel'),
                 occ: 'Birthday',
-                desc: 'Illuminated song frames, heat-reveal mugs & celebratory hampers.',
+                desc: t('occBirthdayDesc'),
                 Icon: Gift
               },
               {
-                label: 'Friendship Day',
+                label: tOccasion('Friendship Day'),
                 occ: 'Friendship Day',
-                desc: 'Interlocking charm bracelets, pair keychains & marble mug sets.',
+                desc: t('occFriendshipDesc'),
                 Icon: Users
               },
               {
-                label: 'Anniversary Gifts',
+                label: t('occAnniversaryLabel'),
                 occ: 'Anniversary',
-                desc: '24K gold preserved rose domes & coordinate keepsake bracelets.',
+                desc: t('occAnniversaryDesc'),
                 Icon: Gem
               },
               {
-                label: 'Compliment Gifts',
+                label: tOccasion('Compliment Gifts'),
                 occ: 'Compliment Gifts',
-                desc: 'Affirmation jars, appreciation plaques & heartfelt tokens.',
+                desc: t('occComplimentDesc'),
                 Icon: Feather
               }
             ].map(({ label, occ, desc, Icon }) => (
               <motion.button
-                key={label}
+                key={occ}
                 variants={staggerCardVariants}
                 whileHover={{ y: -4 }}
                 whileTap={{ scale: 0.985 }}
@@ -489,7 +507,7 @@ export const Homepage: React.FC = () => {
                   </p>
                 </div>
                 <div className="mt-4 pt-2.5 border-t border-brand-pink/60 flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-brand-wine group-hover:text-brand-maroon">
-                  <span>Explore</span>
+                  <span>{t('explore')}</span>
                   <span className="transition-transform duration-200 group-hover:translate-x-1">→</span>
                 </div>
               </motion.button>
@@ -508,9 +526,9 @@ export const Homepage: React.FC = () => {
             <div className="w-14 h-14 bg-brand-blush text-brand-maroon rounded-sm flex items-center justify-center mx-auto mb-4 border border-brand-pink">
               <Gift size={26} />
             </div>
-            <h3 className="font-serif font-semibold text-2xl text-brand-maroon">Catalog is Currently Empty</h3>
+            <h3 className="font-serif font-semibold text-2xl text-brand-maroon">{t('emptyCatalogTitle')}</h3>
             <p className="text-xs text-brand-muted mt-2 max-w-md mx-auto leading-relaxed">
-              New royal keepsakes and curated gifts will appear here once added to the registry.
+              {t('emptyCatalogDesc')}
             </p>
           </div>
         </section>
@@ -530,13 +548,13 @@ export const Homepage: React.FC = () => {
                   <div>
                     <div className="flex items-center gap-2 text-brand-gold font-semibold text-[11px] uppercase tracking-[0.2em] mb-1.5">
                       <Award size={13} />
-                      <span>Featured Gift Collection</span>
+                      <span>{t('featuredGiftCollection')}</span>
                     </div>
                     <h2 className="text-2xl md:text-3xl font-serif font-semibold text-brand-maroon tracking-tight">
-                      Curated Registry Catalog
+                      {t('curatedRegistryCatalog')}
                     </h2>
                     <p className="text-xs text-brand-muted mt-1">
-                      Handpicked keepsakes arranged in catalog order
+                      {t('catalogOrderSub')}
                     </p>
                   </div>
                   <motion.button
@@ -548,7 +566,7 @@ export const Homepage: React.FC = () => {
                     }}
                     className="text-xs text-brand-maroon hover:bg-brand-maroon hover:text-brand-cream font-semibold flex items-center gap-1.5 cursor-pointer bg-brand-ivory px-4 py-2 rounded-sm border border-brand-pink transition-colors w-fit whitespace-nowrap shrink-0"
                   >
-                    View Full Catalog →
+                    {t('viewFullCatalog')} →
                   </motion.button>
                 </motion.div>
 
@@ -582,10 +600,10 @@ export const Homepage: React.FC = () => {
               >
                 <div>
                   <p className="text-brand-gold font-semibold text-[11px] uppercase tracking-[0.2em] mb-1">
-                    Newly Unveiled Tokens
+                    {t('newlyUnveiledTokens')}
                   </p>
                   <h2 className="text-2xl md:text-3xl font-serif font-semibold text-brand-maroon tracking-tight">
-                    Fresh New Arrivals
+                    {t('freshNewArrivals')}
                   </h2>
                 </div>
                 <motion.button
@@ -597,7 +615,7 @@ export const Homepage: React.FC = () => {
                   }}
                   className="text-xs text-brand-maroon hover:bg-brand-maroon hover:text-brand-cream font-semibold flex items-center gap-1 cursor-pointer bg-brand-ivory px-4 py-2 rounded-sm border border-brand-pink transition-colors w-fit whitespace-nowrap shrink-0"
                 >
-                  Explore What's New →
+                  {t('exploreWhatsNew')} →
                 </motion.button>
               </motion.div>
 
@@ -628,14 +646,14 @@ export const Homepage: React.FC = () => {
             className="text-center mb-10"
           >
             <p className="text-brand-gold font-semibold text-[11px] uppercase tracking-[0.2em]">
-              Patron Chronicles
+              {t('patronChronicles')}
             </p>
             <h2 className="text-2xl md:text-3xl font-serif font-semibold text-brand-maroon tracking-tight mt-1.5">
-              Loved by Friends & Families Everywhere
+              {t('testimonialsTitle')}
             </h2>
             <div className="w-16 h-px bg-brand-gold/50 mx-auto my-3" />
             <p className="text-xs text-brand-muted max-w-md mx-auto font-sans">
-              Reflections from couples, friends, and families celebrating their defining moments with FavWish.
+              {t('testimonialsSub')}
             </p>
           </motion.div>
 
@@ -685,6 +703,7 @@ export const Homepage: React.FC = () => {
 };
 
 const BespokePresentationBanner: React.FC = () => {
+  const { t } = useApp();
   const bannerRef = useRef<HTMLElement>(null);
   const { scrollYProgress } = useScroll({
     target: bannerRef,
@@ -742,20 +761,20 @@ const BespokePresentationBanner: React.FC = () => {
             <Crown size={22} className="text-brand-gold-bright" strokeWidth={1.6} />
           </motion.div>
           <p className="text-[11px] uppercase tracking-[0.22em] text-brand-gold-bright font-semibold">
-            Bespoke Presentation
+            {t('bespokePresentation')}
           </p>
           <h2 className="font-serif text-3xl md:text-4xl font-semibold text-brand-ivory tracking-tight leading-snug max-w-xl">
-            Celebrate Your Timeless Connections
+            {t('bannerTitle')}
           </h2>
           <p className="text-brand-cream/85 text-sm leading-relaxed max-w-xl font-sans">
-            Personalize coordinate bracelets, illuminated song plaques, and 24K gold preserved roses presented in signature velvet-lined keepsake boxes.
+            {t('bannerDesc')}
           </p>
           <div className="flex flex-wrap items-center justify-center gap-3 bg-brand-maroon/85 py-3 px-5 rounded-sm border border-brand-gold-bright/40 text-xs font-medium text-brand-cream">
-            <span className="text-brand-gold-light uppercase tracking-wider text-[11px]">Privilege Code</span>
+            <span className="text-brand-gold-light uppercase tracking-wider text-[11px]">{t('privilegeCode')}</span>
             <span className="bg-brand-gold-bright text-brand-maroon py-0.5 px-3 rounded-sm font-mono font-semibold tracking-wider">
               GIFT20
             </span>
-            <span className="text-brand-cream/80">for 20% off with complimentary velvet packaging</span>
+            <span className="text-brand-cream/80">{t('bannerCodeNote')}</span>
           </div>
           <motion.button
             whileHover={{ y: -2, scale: 1.02 }}
@@ -767,7 +786,7 @@ const BespokePresentationBanner: React.FC = () => {
             }}
             className="mt-2 bg-brand-gold-bright hover:bg-brand-ivory text-brand-maroon text-xs font-semibold px-7 py-3 rounded-sm transition-colors cursor-pointer uppercase tracking-wider shadow-md"
           >
-            Configure Custom Slots
+            {t('configureCustomSlots')}
           </motion.button>
         </div>
       </motion.div>
@@ -777,7 +796,7 @@ const BespokePresentationBanner: React.FC = () => {
 
 // Dynamic Animated & Security-Hardened Royal ProductCard
 export const ProductCard: React.FC<{ product: Product }> = ({ product }) => {
-  const { viewProduct, toggleWishlist, isInWishlist } = useApp();
+  const { viewProduct, toggleWishlist, isInWishlist, t, tCategory } = useApp();
   const liked = isInWishlist(product.id);
 
   const images = (Array.isArray(product?.images) && product.images.length > 0 ? product.images : [product?.image])
@@ -816,12 +835,22 @@ export const ProductCard: React.FC<{ product: Product }> = ({ product }) => {
   );
 
   const primaryTag = product.bestSeller
-    ? 'Bestseller'
+    ? t('tagBestseller')
     : product.newArrival
-      ? 'New'
+      ? t('tagNew')
       : discountPercentage > 0
         ? `-${discountPercentage}%`
         : null;
+
+  const availabilityLabel = product.availability
+    ? product.availability.toLowerCase().includes('out')
+      ? t('outOfStock')
+      : product.availability.toLowerCase().includes('made')
+        ? t('madeToOrder')
+        : product.availability.toLowerCase().includes('pre')
+          ? t('preOrder')
+          : t('inStock')
+    : null;
 
   return (
     <motion.div
@@ -912,7 +941,7 @@ export const ProductCard: React.FC<{ product: Product }> = ({ product }) => {
           {product.engravingAvailable && (
             <div className="absolute bottom-0 inset-x-0 bg-brand-maroon/85 py-1 px-2 text-center">
               <span className="text-[10px] text-brand-gold-light font-medium tracking-wide">
-                Custom Engraving Available
+                {t('customEngravingAvailable')}
               </span>
             </div>
           )}
@@ -948,7 +977,7 @@ export const ProductCard: React.FC<{ product: Product }> = ({ product }) => {
       <div className="p-4 flex-1 flex flex-col justify-between">
         <div>
           <span className="text-[11px] text-brand-gold uppercase tracking-[0.14em] font-semibold font-sans block mb-1">
-            {product.category}
+            {tCategory(product.category)}
           </span>
 
           <h3
@@ -992,15 +1021,15 @@ export const ProductCard: React.FC<{ product: Product }> = ({ product }) => {
                 </span>
               )}
             </div>
-            {product.availability && (
+            {availabilityLabel && (
               <span
                 className={`text-[10px] font-semibold uppercase tracking-wider ${
-                  product.availability.toLowerCase().includes('out')
+                  product.availability?.toLowerCase().includes('out')
                     ? 'text-brand-rose'
                     : 'text-emerald-800'
                 }`}
               >
-                {product.availability}
+                {availabilityLabel}
               </span>
             )}
           </div>
@@ -1014,7 +1043,7 @@ export const ProductCard: React.FC<{ product: Product }> = ({ product }) => {
               onClick={(e) => e.stopPropagation()}
               className="w-full block bg-brand-blush hover:bg-brand-maroon text-brand-maroon hover:text-brand-cream font-semibold text-xs py-2.5 rounded-sm border border-brand-pink hover:border-brand-maroon transition-colors cursor-pointer text-center tracking-wide"
             >
-              Shop Now
+              {t('shopNow')}
             </motion.a>
           ) : (
             <motion.button
@@ -1022,7 +1051,7 @@ export const ProductCard: React.FC<{ product: Product }> = ({ product }) => {
               onClick={() => viewProduct(product.id)}
               className="w-full bg-brand-blush hover:bg-brand-maroon text-brand-maroon hover:text-brand-cream font-semibold text-xs py-2.5 rounded-sm border border-brand-pink hover:border-brand-maroon transition-colors cursor-pointer text-center tracking-wide"
             >
-              View Product
+              {t('viewProduct')}
             </motion.button>
           )}
         </div>

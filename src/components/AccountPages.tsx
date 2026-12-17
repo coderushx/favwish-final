@@ -4,7 +4,7 @@ import { useApp } from '../context/AppContext';
 import { Trash2, Gift, MapPin, Crown, Key, UserCheck, Clock, ShieldCheck, Mail, User, ShieldAlert, Eye, EyeOff } from 'lucide-react';
 import { Product } from '../types';
 import { auth } from '../lib/firebase';
-import { sendPasswordResetEmail } from 'firebase/auth';
+import { sendPasswordResetEmail, sendEmailVerification } from 'firebase/auth';
 import { ROYAL_EASE, ROYAL_SPRING, fadeUpVariants, staggerGridVariants } from '../lib/motion';
 import { sanitizeImageUrl, sanitizeText } from '../lib/sanitize';
 
@@ -32,7 +32,9 @@ export const AccountPages: React.FC = () => {
     adminPasscodeClaimed,
     claimAdminPasscode,
     unlockAdminPasscode,
-    lockAdminSession
+    lockAdminSession,
+    t,
+    tCategory
   } = useApp();
 
   const [activeSubTab, setActiveSubTab] = useState<'profile' | 'orders' | 'addresses' | 'wishlist'>('profile');
@@ -273,7 +275,7 @@ export const AccountPages: React.FC = () => {
           <div className="flex items-center gap-2">
             <Crown size={16} className="text-brand-gold" />
             <h3 className="font-serif font-semibold text-lg text-brand-maroon">
-              Store Admin Access
+              {t('storeAdminAccess')}
             </h3>
           </div>
           <span
@@ -392,10 +394,10 @@ export const AccountPages: React.FC = () => {
 
           <div className="text-center">
             <p className="text-[10px] uppercase tracking-[0.2em] text-brand-gold font-semibold mb-1">
-              FavWish Patron Registry
+              {t('patronRegistry')}
             </p>
             <h2 className="font-serif font-semibold text-2xl text-brand-maroon tracking-tight">
-              {authMode === 'login' ? 'Sign In to Your Registry' : 'Create Patron Account'}
+              {authMode === 'login' ? t('signInTitle') : t('createAccountTitle')}
             </h2>
             <p className="text-xs text-brand-muted mt-1.5">
               {authMode === 'login'
@@ -412,7 +414,7 @@ export const AccountPages: React.FC = () => {
                 authMode === 'login' ? 'bg-brand-maroon text-brand-cream' : 'hover:text-brand-maroon'
               }`}
             >
-              <Mail size={13} /> Sign In
+              <Mail size={13} /> {t('signIn')}
             </button>
             <button
               type="button"
@@ -421,7 +423,7 @@ export const AccountPages: React.FC = () => {
                 authMode === 'signup' ? 'bg-brand-maroon text-brand-cream' : 'hover:text-brand-maroon'
               }`}
             >
-              <User size={13} /> Register
+              <User size={13} /> {t('register')}
             </button>
           </div>
 
@@ -505,7 +507,7 @@ export const AccountPages: React.FC = () => {
                   exit={{ opacity: 0, height: 0 }}
                   className="flex flex-col gap-1 overflow-hidden"
                 >
-                  <label className="text-brand-muted font-semibold uppercase text-[10px] tracking-wider">Your Name</label>
+                  <label className="text-brand-muted font-semibold uppercase text-[10px] tracking-wider">{t('yourName')}</label>
                   <div className="relative">
                     <input
                       type="text"
@@ -523,7 +525,7 @@ export const AccountPages: React.FC = () => {
             </AnimatePresence>
 
             <div className="flex flex-col gap-1">
-              <label className="text-brand-muted font-semibold uppercase text-[10px] tracking-wider">Email Address</label>
+              <label className="text-brand-muted font-semibold uppercase text-[10px] tracking-wider">{t('emailAddress')}</label>
               <div className="relative">
                 <input
                   type="email"
@@ -540,7 +542,7 @@ export const AccountPages: React.FC = () => {
 
             <div className="flex flex-col gap-1">
               <div className="flex items-center justify-between">
-                <label className="text-brand-muted font-semibold uppercase text-[10px] tracking-wider">Password</label>
+                <label className="text-brand-muted font-semibold uppercase text-[10px] tracking-wider">{t('password')}</label>
                 {authMode === 'login' && (
                   <button
                     type="button"
@@ -548,7 +550,7 @@ export const AccountPages: React.FC = () => {
                     disabled={sendingReset}
                     className="text-[10px] text-brand-wine hover:text-brand-maroon underline cursor-pointer font-medium"
                   >
-                    {sendingReset ? 'Sending reset link...' : 'Forgot password?'}
+                    {sendingReset ? 'Sending reset link...' : t('forgotPassword')}
                   </button>
                 )}
               </div>
@@ -600,16 +602,16 @@ export const AccountPages: React.FC = () => {
               className="w-full bg-brand-maroon hover:bg-brand-wine disabled:opacity-60 text-brand-gold-light font-semibold py-3 rounded-sm border border-brand-gold/50 transition-colors mt-1 cursor-pointer text-center uppercase tracking-wider flex items-center justify-center gap-2"
             >
               {authLoading ? (
-                <span>{authMode === 'login' ? 'Signing In...' : 'Creating Account...'}</span>
+                <span>{authMode === 'login' ? `${t('signIn')}...` : `${t('createAccountBtn')}...`}</span>
               ) : (
-                <span>{authMode === 'login' ? 'Sign In' : 'Create Account'}</span>
+                <span>{authMode === 'login' ? t('signIn') : t('createAccountBtn')}</span>
               )}
             </motion.button>
           </form>
 
           <div className="flex flex-col gap-3 border-t border-brand-pink/60 pt-4 mt-1">
             <div className="text-center text-[10px] text-brand-muted font-semibold uppercase tracking-[0.18em]">
-              Or Continue Instantly
+              {t('orContinueInstantly')}
             </div>
 
             <motion.button
@@ -646,7 +648,7 @@ export const AccountPages: React.FC = () => {
                 <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22c-.62-.62-1.05-1.37-1.42-2.17z" />
                 <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
               </svg>
-              <span>Continue with Google</span>
+              <span>{t('continueWithGoogle')}</span>
             </motion.button>
 
             <motion.button
@@ -660,7 +662,7 @@ export const AccountPages: React.FC = () => {
               className="w-full flex items-center justify-center gap-2 bg-brand-gold-light/70 border border-brand-gold/50 hover:bg-brand-gold-light text-brand-maroon font-semibold py-2.5 rounded-sm transition-colors cursor-pointer text-xs"
             >
               <Crown size={14} className="text-brand-gold" />
-              <span>Log In as Demo User</span>
+              <span>{t('loginAsDemo')}</span>
             </motion.button>
           </div>
 
@@ -718,10 +720,10 @@ export const AccountPages: React.FC = () => {
 
           <div className="flex flex-col gap-1.5 text-xs">
             {[
-              { id: 'profile', label: 'My Registry Profile', Icon: UserCheck },
-              { id: 'orders', label: `Order History (${orders.length})`, Icon: Clock, domId: 'orders-tab' },
-              { id: 'addresses', label: `Saved Addresses (${addresses.length})`, Icon: MapPin },
-              { id: 'wishlist', label: `Wishlist (${wishlist.length})`, Icon: Gift, domId: 'wishlist-tab' }
+              { id: 'profile', label: t('myRegistryProfile'), Icon: UserCheck },
+              { id: 'orders', label: `${t('orderHistory')} (${orders.length})`, Icon: Clock, domId: 'orders-tab' },
+              { id: 'addresses', label: `${t('savedAddresses')} (${addresses.length})`, Icon: MapPin },
+              { id: 'wishlist', label: `${t('wishlist')} (${wishlist.length})`, Icon: Gift, domId: 'wishlist-tab' }
             ].map(({ id, label, Icon, domId }) => {
               const active = activeSubTab === id;
               return (
@@ -757,7 +759,7 @@ export const AccountPages: React.FC = () => {
             }}
             className="w-full text-center border border-brand-rose/40 text-brand-rose hover:bg-brand-blush py-2 rounded-sm text-xs font-semibold cursor-pointer transition-colors mt-3"
           >
-            Sign Out
+            {t('signOut')}
           </motion.button>
         </motion.div>
 
@@ -857,9 +859,32 @@ export const AccountPages: React.FC = () => {
                       )}
                       <div>
                         <span className="text-[10px] font-semibold text-brand-gold uppercase tracking-wider">Membership Status</span>
-                        <strong className="block text-emerald-800 font-semibold mt-0.5 flex items-center gap-1">
-                          <ShieldCheck size={14} className="text-emerald-700" /> Royal Registry Member ({currentUser.uid === 'demo-user-id' ? 'Demo Mode' : 'Verified'})
-                        </strong>
+                        {currentUser.uid === 'demo-user-id' ? (
+                          <strong className="block text-brand-maroon font-semibold mt-0.5 flex items-center gap-1">
+                            <Crown size={14} className="text-brand-gold" /> Royal Registry Member (Demo Mode)
+                          </strong>
+                        ) : auth.currentUser?.emailVerified ? (
+                          <strong className="block text-emerald-800 font-semibold mt-0.5 flex items-center gap-1">
+                            <ShieldCheck size={14} className="text-emerald-700" /> Royal Registry Member (Verified)
+                          </strong>
+                        ) : (
+                          <div className="mt-0.5 flex flex-wrap items-center gap-2">
+                            <strong className="text-amber-800 font-semibold flex items-center gap-1">
+                              <ShieldAlert size={14} className="text-amber-600" /> Email Verification Pending
+                            </strong>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (auth.currentUser) {
+                                  sendEmailVerification(auth.currentUser).catch(() => {});
+                                }
+                              }}
+                              className="text-[10px] underline font-semibold text-brand-wine hover:text-brand-maroon cursor-pointer"
+                            >
+                              Resend Link
+                            </button>
+                          </div>
+                        )}
                       </div>
                     </div>
 
@@ -1223,7 +1248,7 @@ export const AccountPages: React.FC = () => {
 
                           <div className="mt-3 text-xs flex-1 flex flex-col justify-between gap-2">
                             <div>
-                              <span className="text-[10px] text-brand-gold uppercase tracking-wider font-semibold block">{product.category}</span>
+                              <span className="text-[10px] text-brand-gold uppercase tracking-wider font-semibold block">{tCategory(product.category)}</span>
                               <strong
                                 onClick={() => viewProduct(product.id)}
                                 className="font-serif block text-brand-maroon hover:text-brand-rose mt-0.5 font-semibold cursor-pointer leading-snug line-clamp-2 h-9 text-sm"
@@ -1241,7 +1266,7 @@ export const AccountPages: React.FC = () => {
                                 onClick={() => handleWishlistAddToCart(product)}
                                 className="w-full bg-brand-blush hover:bg-brand-maroon text-brand-maroon hover:text-brand-cream font-semibold py-2 rounded-sm border border-brand-pink hover:border-brand-maroon transition-colors cursor-pointer text-center"
                               >
-                                Add To Cart
+                                {t('addToCart')}
                               </motion.button>
                             </div>
                           </div>

@@ -2,42 +2,62 @@
   "entities": {
     "User": {
       "title": "User",
-      "description": "User profile with contact information",
+      "description": "Private customer profile isolated to the owning user",
       "type": "object",
       "properties": {
         "name": {
           "type": "string",
           "description": "The user's display name",
+          "minLength": 1,
           "maxLength": 100
         },
         "email": {
           "type": "string",
           "format": "email",
-          "description": "The user's email address"
+          "description": "The user's email address",
+          "maxLength": 160
         },
         "phone": {
           "type": "string",
-          "description": "The user's phone number"
+          "description": "The user's contact phone number",
+          "maxLength": 30
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of profile update"
         }
       },
-      "required": ["name"]
+      "required": ["name", "updatedAt"]
     },
     "Order": {
       "title": "Order",
-      "description": "E-commerce order details",
+      "description": "Customer order record nested under the owning user",
       "type": "object",
       "properties": {
         "id": {
           "type": "string",
-          "description": "The unique order ID"
+          "description": "Unique order identifier",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase UID",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
         },
         "date": {
           "type": "string",
-          "description": "Order creation date"
+          "description": "Order creation date string",
+          "minLength": 1,
+          "maxLength": 64
         },
         "items": {
           "type": "array",
-          "description": "List of ordered items"
+          "description": "Bounded list of ordered items (max 50)"
         },
         "subtotal": {
           "type": "number",
@@ -55,30 +75,256 @@
           "type": "number",
           "description": "Total order amount"
         },
+        "address": {
+          "type": "object",
+          "description": "Delivery address snapshot"
+        },
         "paymentMethod": {
           "type": "string",
-          "description": "Method of payment"
+          "description": "Method of payment",
+          "minLength": 1,
+          "maxLength": 64
         },
         "status": {
           "type": "string",
-          "description": "Delivery or processing status"
+          "enum": ["Processing", "Shipped", "Delivered", "Cancelled"],
+          "description": "Order fulfillment status",
+          "minLength": 1,
+          "maxLength": 32
         },
         "trackingNumber": {
           "type": "string",
-          "description": "Courier tracking number"
+          "description": "Courier tracking reference",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp"
         }
       },
-      "required": ["id", "date", "items", "total", "status"]
+      "required": ["id", "userId", "date", "items", "subtotal", "discount", "shipping", "total", "paymentMethod", "status", "createdAt", "updatedAt"]
+    },
+    "Address": {
+      "title": "Address",
+      "description": "Saved customer shipping address",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "street": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "city": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "state": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "zipCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "isDefault": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "userId", "name", "street", "city", "state", "zipCode", "phone", "isDefault", "createdAt", "updatedAt"]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Custom storefront keepsake managed by Store Admin and readable by shoppers",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "occasion": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "price": {
+          "type": "number"
+        },
+        "originalPrice": {
+          "type": "number"
+        },
+        "discount": {
+          "type": "number"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1200
+        },
+        "image": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2048
+        },
+        "images": {
+          "type": "array",
+          "description": "Gallery image URLs (max 8)"
+        },
+        "productLink": {
+          "type": "string",
+          "maxLength": 2048
+        },
+        "slotId": {
+          "type": "string",
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "engravingAvailable": {
+          "type": "boolean"
+        },
+        "sizeAvailable": {
+          "type": "boolean"
+        },
+        "sizes": {
+          "type": "array"
+        },
+        "colorAvailable": {
+          "type": "boolean"
+        },
+        "colors": {
+          "type": "array"
+        },
+        "rating": {
+          "type": "number"
+        },
+        "reviewsCount": {
+          "type": "number"
+        },
+        "availability": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "name", "category", "price", "originalPrice", "description", "image", "images", "createdBy", "createdAt", "updatedAt"]
+    },
+    "CustomSlot": {
+      "title": "CustomSlot",
+      "description": "Bespoke product showcase slot configuration",
+      "type": "object",
+      "properties": {
+        "slotId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "slotNumber": {
+          "type": "number"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "productId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["slotId", "slotNumber", "label", "updatedBy", "updatedAt"]
     }
   },
   "firestore": {
     "/users/{userId}": {
       "schema": { "$ref": "#/entities/User" },
-      "description": "Collection of registered user profiles"
+      "description": "Private registered customer profile documents"
     },
     "/users/{userId}/orders/{orderId}": {
       "schema": { "$ref": "#/entities/Order" },
-      "description": "Collection of orders placed by each user"
+      "description": "Customer orders subcollection under user profile"
+    },
+    "/users/{userId}/addresses/{addressId}": {
+      "schema": { "$ref": "#/entities/Address" },
+      "description": "Customer saved shipping addresses subcollection"
+    },
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Admin-managed custom storefront products"
+    },
+    "/customSlots/{slotId}": {
+      "schema": { "$ref": "#/entities/CustomSlot" },
+      "description": "Admin-configured bespoke product slot assignments"
     }
   }
 }

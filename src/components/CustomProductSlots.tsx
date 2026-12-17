@@ -24,6 +24,8 @@ export const CustomProductSlots: React.FC<CustomProductSlotsProps> = ({ compact 
     viewProduct,
     clearCustomSlot,
     addExtraCustomSlot,
+    t,
+    tCategory,
   } = useApp();
 
   const [modalOpen, setModalOpen] = useState(false);
@@ -61,13 +63,13 @@ export const CustomProductSlots: React.FC<CustomProductSlotsProps> = ({ compact 
         <div>
           <div className="flex items-center gap-2 text-brand-gold font-semibold text-[11px] uppercase tracking-[0.2em] mb-1">
             <Crown size={13} />
-            <span>Bespoke Showcase</span>
+            <span>{t('bespokeShowcase')}</span>
           </div>
           <h2 className="text-2xl md:text-3xl font-serif font-semibold text-brand-maroon tracking-tight">
-            Customised Product Slots
+            {t('customSlotsTitle')}
           </h2>
           <p className="text-xs text-brand-muted mt-1 font-sans">
-            {filledCount} of {customSlots.length} slots configured · Click any open slot to add a personalised gift with engraving, finishes, and sizes
+            {filledCount} {t('ofLabel')} {customSlots.length} {t('slotsConfiguredSuffix')}
           </p>
         </div>
 
@@ -80,7 +82,7 @@ export const CustomProductSlots: React.FC<CustomProductSlotsProps> = ({ compact 
           id="add-extra-custom-slot-button"
           className="text-xs text-brand-maroon hover:bg-brand-maroon hover:text-brand-cream font-semibold flex items-center gap-1.5 cursor-pointer bg-brand-ivory px-4 py-2 rounded-sm border border-brand-gold/60 transition-colors w-fit whitespace-nowrap shrink-0 disabled:opacity-50"
         >
-          <Plus size={14} /> Add New Slot
+          <Plus size={14} /> {t('addNewSlot')}
         </motion.button>
       </motion.div>
 
@@ -117,7 +119,7 @@ export const CustomProductSlots: React.FC<CustomProductSlotsProps> = ({ compact 
               >
                 <div className="flex items-center justify-between text-[11px] font-mono uppercase tracking-[0.16em] text-brand-gold">
                   <span>{slot.label}</span>
-                  <span>Open</span>
+                  <span>{t('slotOpen')}</span>
                 </div>
 
                 <div className="flex flex-col items-center text-center my-6 gap-3">
@@ -125,15 +127,15 @@ export const CustomProductSlots: React.FC<CustomProductSlotsProps> = ({ compact 
                     <Plus size={22} strokeWidth={1.7} />
                   </div>
                   <h3 className="font-serif font-semibold text-xl text-brand-maroon">
-                    Add Customised Product
+                    {t('addCustomisedProduct')}
                   </h3>
                   <p className="text-xs text-brand-muted max-w-[24ch] leading-relaxed font-sans">
-                    Upload photos, set custom engraving, edition sizes, and royal finishes.
+                    {t('slotEmptyDesc')}
                   </p>
                 </div>
 
                 <div className="pt-3 border-t border-brand-pink/60 flex items-center justify-between text-xs font-semibold text-brand-maroon group-hover:text-brand-wine">
-                  <span>Configure {slot.label}</span>
+                  <span>{t('configureSlot')} {slot.label}</span>
                   <ArrowRight size={14} className="transition-transform duration-200 group-hover:translate-x-1" />
                 </div>
               </motion.div>
@@ -142,12 +144,12 @@ export const CustomProductSlots: React.FC<CustomProductSlotsProps> = ({ compact 
 
           const safeImg = sanitizeImageUrl(assignedProduct.image) || '/curated_gift_package.jpg';
           const customTraits = [
-            assignedProduct.engravingAvailable ? 'Engraving' : null,
+            assignedProduct.engravingAvailable ? t('engravingTrait') : null,
             assignedProduct.colorAvailable && assignedProduct.colors?.length
-              ? `${assignedProduct.colors.length} Finishes`
+              ? `${assignedProduct.colors.length} ${t('finishesTrait')}`
               : null,
             assignedProduct.sizeAvailable && assignedProduct.sizes?.length
-              ? `${assignedProduct.sizes.length} Sizes`
+              ? `${assignedProduct.sizes.length} ${t('sizesTrait')}`
               : null,
           ].filter(Boolean);
 
@@ -178,11 +180,19 @@ export const CustomProductSlots: React.FC<CustomProductSlotsProps> = ({ compact 
 
                 <div className="p-4 flex flex-col gap-1.5">
                   <div className="flex items-center gap-1.5 text-[11px] text-brand-gold font-medium">
-                    <span>{assignedProduct.category}</span>
+                    <span>{tCategory(assignedProduct.category)}</span>
                     {assignedProduct.availability && (
                       <>
                         <span aria-hidden="true">·</span>
-                        <span>{assignedProduct.availability}</span>
+                        <span>
+                          {assignedProduct.availability.toLowerCase().includes('out')
+                            ? t('outOfStock')
+                            : assignedProduct.availability.toLowerCase().includes('made')
+                              ? t('madeToOrder')
+                              : assignedProduct.availability.toLowerCase().includes('pre')
+                                ? t('preOrder')
+                                : t('inStock')}
+                        </span>
                       </>
                     )}
                   </div>
@@ -221,7 +231,7 @@ export const CustomProductSlots: React.FC<CustomProductSlotsProps> = ({ compact 
                   onClick={() => viewProduct(assignedProduct.id)}
                   className="flex-1 bg-brand-maroon hover:bg-brand-wine text-brand-gold-light text-xs font-semibold py-2 px-3 rounded-sm transition-colors cursor-pointer text-center whitespace-nowrap"
                 >
-                  Personalise & View
+                  {t('personaliseAndView')}
                 </motion.button>
                 <motion.button
                   whileTap={{ scale: 0.92 }}

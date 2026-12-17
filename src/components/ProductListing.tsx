@@ -28,7 +28,10 @@ export const ProductListing: React.FC = () => {
     setViewMode,
     viewProduct,
     customSlots,
-    isAdmin
+    isAdmin,
+    t,
+    tCategory,
+    tOccasion
   } = useApp();
 
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
@@ -141,7 +144,7 @@ export const ProductListing: React.FC = () => {
       >
         <div className="flex items-center justify-between pb-4 border-b border-brand-pink/60 mb-5">
           <h2 className="font-serif font-semibold text-xl text-brand-maroon flex items-center gap-2">
-            <SlidersHorizontal size={15} className="text-brand-gold" /> Filter Registry
+            <SlidersHorizontal size={15} className="text-brand-gold" /> {t('filterRegistry')}
           </h2>
           {hasActiveFilters && (
             <motion.button
@@ -149,14 +152,14 @@ export const ProductListing: React.FC = () => {
               onClick={resetFilters}
               className="text-[11px] text-brand-rose hover:text-brand-maroon font-semibold flex items-center gap-1 hover:underline cursor-pointer"
             >
-              <RefreshCw size={10} /> Clear
+              <RefreshCw size={10} /> {t('clear')}
             </motion.button>
           )}
         </div>
 
         {/* Categories Checkbox Filter */}
         <div className="mb-6">
-          <h3 className="text-[11px] uppercase tracking-[0.16em] font-semibold text-brand-gold mb-3">Departments</h3>
+          <h3 className="text-[11px] uppercase tracking-[0.16em] font-semibold text-brand-gold mb-3">{t('departments')}</h3>
           <div className="flex flex-col gap-2.5">
             {CATEGORIES.map(cat => (
               <label key={cat} className="flex items-center gap-2.5 text-xs text-brand-muted hover:text-brand-maroon cursor-pointer transition-colors">
@@ -166,7 +169,7 @@ export const ProductListing: React.FC = () => {
                   onChange={() => handleCategoryToggle(cat)}
                   className="rounded-sm w-4 h-4 border-brand-pink cursor-pointer accent-brand-maroon"
                 />
-                <span className={filters.categories.includes(cat) ? 'font-semibold text-brand-maroon' : ''}>{cat}</span>
+                <span className={filters.categories.includes(cat) ? 'font-semibold text-brand-maroon' : ''}>{tCategory(cat)}</span>
               </label>
             ))}
           </div>
@@ -174,7 +177,7 @@ export const ProductListing: React.FC = () => {
 
         {/* Occasions Checkbox Filter */}
         <div className="mb-6">
-          <h3 className="text-[11px] uppercase tracking-[0.16em] font-semibold text-brand-gold mb-3">Occasions</h3>
+          <h3 className="text-[11px] uppercase tracking-[0.16em] font-semibold text-brand-gold mb-3">{t('occasionsLabel')}</h3>
           <div className="flex flex-col gap-2.5">
             {OCCASIONS.map(occ => (
               <label key={occ} className="flex items-center gap-2.5 text-xs text-brand-muted hover:text-brand-maroon cursor-pointer transition-colors">
@@ -184,7 +187,7 @@ export const ProductListing: React.FC = () => {
                   onChange={() => handleOccasionToggle(occ)}
                   className="rounded-sm w-4 h-4 border-brand-pink cursor-pointer accent-brand-maroon"
                 />
-                <span className={filters.occasions.includes(occ) ? 'font-semibold text-brand-maroon' : ''}>{occ}</span>
+                <span className={filters.occasions.includes(occ) ? 'font-semibold text-brand-maroon' : ''}>{tOccasion(occ)}</span>
               </label>
             ))}
           </div>
@@ -192,7 +195,7 @@ export const ProductListing: React.FC = () => {
 
         {/* Price Slider Filter */}
         <div className="mb-6 pb-6 border-b border-brand-pink/60">
-          <h3 className="text-[11px] uppercase tracking-[0.16em] font-semibold text-brand-gold mb-3">Max Price</h3>
+          <h3 className="text-[11px] uppercase tracking-[0.16em] font-semibold text-brand-gold mb-3">{t('maxPrice')}</h3>
           <div className="flex flex-col gap-2">
             <input
               type="range"
@@ -212,7 +215,7 @@ export const ProductListing: React.FC = () => {
 
         {/* Rating Stars Filter */}
         <div>
-          <h3 className="text-[11px] uppercase tracking-[0.16em] font-semibold text-brand-gold mb-3">Minimum Rating</h3>
+          <h3 className="text-[11px] uppercase tracking-[0.16em] font-semibold text-brand-gold mb-3">{t('minimumRating')}</h3>
           <div className="flex flex-col gap-2">
             {[4.5, 4.0, 3.5].map(r => (
               <button
@@ -229,7 +232,7 @@ export const ProductListing: React.FC = () => {
                     />
                   ))}
                 </div>
-                <span className="font-mono text-[11px]">& Up ({r})</span>
+                <span className="font-mono text-[11px]">{t('upSuffix')} ({r})</span>
               </button>
             ))}
           </div>
@@ -246,7 +249,7 @@ export const ProductListing: React.FC = () => {
           className="bg-brand-ivory p-3 rounded-sm border border-brand-pink flex items-center overflow-x-auto gap-2 scrollbar-none"
         >
           <span className="text-[10px] font-semibold text-brand-gold uppercase tracking-[0.16em] shrink-0 mr-1 flex items-center gap-1.5 whitespace-nowrap">
-            <Gift size={13} className="text-brand-maroon" /> Occasions:
+            <Gift size={13} className="text-brand-maroon" /> {t('occasionsLabel')}:
           </span>
           <motion.button
             whileTap={{ scale: 0.96 }}
@@ -257,14 +260,14 @@ export const ProductListing: React.FC = () => {
                 : 'bg-brand-blush/60 text-brand-maroon border-brand-pink hover:bg-brand-blush'
             }`}
           >
-            All Occasions
+            {t('allOccasions')}
           </motion.button>
           {[
-            { label: 'Birthday', occ: 'Birthday' },
-            { label: 'Friendship Day', occ: 'Friendship Day' },
-            { label: 'Anniversary', occ: 'Anniversary' },
-            { label: 'Compliment Gifts', occ: 'Compliment Gifts' },
-            { label: 'Long Distance', occ: 'Long Distance' },
+            { occ: 'Birthday' },
+            { occ: 'Friendship Day' },
+            { occ: 'Anniversary' },
+            { occ: 'Compliment Gifts' },
+            { occ: 'Long Distance' },
           ].map(item => (
             <motion.button
               whileTap={{ scale: 0.96 }}
@@ -282,7 +285,7 @@ export const ProductListing: React.FC = () => {
                   : 'bg-brand-cream text-brand-maroon border-brand-pink hover:border-brand-gold hover:bg-brand-blush/60'
               }`}
             >
-              {item.label}
+              {tOccasion(item.occ)}
             </motion.button>
           ))}
           <motion.button
@@ -300,7 +303,7 @@ export const ProductListing: React.FC = () => {
                 : 'bg-brand-cream text-brand-maroon border-brand-pink hover:border-brand-gold hover:bg-brand-blush/60'
             }`}
           >
-            Teddy Bears
+            {tCategory('Teddy Bears')}
           </motion.button>
         </motion.div>
 
@@ -314,17 +317,17 @@ export const ProductListing: React.FC = () => {
           <div className="text-xs text-brand-muted">
             {search ? (
               <span>
-                Showing <strong className="text-brand-maroon">{filteredProducts.length}</strong> results for{' '}
+                {t('showingLabel')} <strong className="text-brand-maroon">{filteredProducts.length}</strong> {t('resultsFor')}{' '}
                 <strong className="text-brand-wine">"{search}"</strong>
               </span>
             ) : categories.length > 0 ? (
               <span>
-                Showing <strong className="text-brand-maroon">{filteredProducts.length}</strong> gifts in{' '}
-                <strong className="text-brand-wine">{categories.join(', ')}</strong>
+                {t('showingLabel')} <strong className="text-brand-maroon">{filteredProducts.length}</strong> {t('giftsIn')}{' '}
+                <strong className="text-brand-wine">{categories.map(tCategory).join(', ')}</strong>
               </span>
             ) : (
               <span>
-                Showing <strong className="text-brand-maroon">{filteredProducts.length}</strong> curated registry gifts
+                {t('showingLabel')} <strong className="text-brand-maroon">{filteredProducts.length}</strong> {t('curatedRegistryGifts')}
               </span>
             )}
           </div>
@@ -332,17 +335,17 @@ export const ProductListing: React.FC = () => {
           <div className="flex items-center justify-end gap-3 w-full sm:w-auto flex-wrap">
             {/* Sorting Selection */}
             <div className="flex items-center gap-1.5">
-              <span className="text-[10px] text-brand-muted font-semibold uppercase tracking-wider">Sort:</span>
+              <span className="text-[10px] text-brand-muted font-semibold uppercase tracking-wider">{t('sortLabel')}</span>
               <select
                 value={activeSort}
                 onChange={(e) => setActiveSort(e.target.value as typeof activeSort)}
                 className="bg-brand-blush/70 text-brand-maroon text-xs px-3 py-1.5 rounded-sm border border-brand-pink cursor-pointer font-medium focus:outline-none focus:border-brand-gold"
               >
-                <option value="featured">Catalog Order (1 to 15...)</option>
-                <option value="popularity">Popularity / Top Rated</option>
-                <option value="price-low">Price: Low to High</option>
-                <option value="price-high">Price: High to Low</option>
-                <option value="newest">Newest Arrivals</option>
+                <option value="featured">{t('sortFeatured')}</option>
+                <option value="popularity">{t('sortPopularity')}</option>
+                <option value="price-low">{t('sortPriceLow')}</option>
+                <option value="price-high">{t('sortPriceHigh')}</option>
+                <option value="newest">{t('sortNewest')}</option>
               </select>
             </div>
 
@@ -378,7 +381,7 @@ export const ProductListing: React.FC = () => {
                     : 'bg-brand-blush/60 text-brand-maroon border-brand-pink hover:border-brand-gold'
                 }`}
               >
-                {showCustomSlots ? 'Hide Custom Slots' : 'Custom Slots'}
+                {showCustomSlots ? t('hideCustomSlots') : t('customSlotsBtn')}
               </motion.button>
             )}
 
@@ -392,7 +395,7 @@ export const ProductListing: React.FC = () => {
                 onClick={() => setAddProductOpen(true)}
                 className="bg-brand-maroon hover:bg-brand-wine text-brand-gold-light text-xs font-semibold px-3.5 py-1.5 rounded-sm flex items-center gap-1.5 border border-brand-gold/50 transition-colors cursor-pointer whitespace-nowrap shrink-0"
               >
-                <Plus size={14} /> Add Product
+                <Plus size={14} /> {t('addProduct')}
               </motion.button>
             )}
 
@@ -402,7 +405,7 @@ export const ProductListing: React.FC = () => {
               onClick={() => setMobileFiltersOpen(true)}
               className="lg:hidden flex items-center gap-1 bg-brand-blush text-brand-maroon border border-brand-pink px-3 py-1.5 rounded-sm text-xs font-semibold cursor-pointer"
             >
-              <SlidersHorizontal size={12} /> Filters
+              <SlidersHorizontal size={12} /> {t('filtersBtn')}
             </motion.button>
           </div>
         </motion.div>
@@ -417,7 +420,7 @@ export const ProductListing: React.FC = () => {
               transition={{ duration: 0.25, ease: ROYAL_EASE }}
               className="flex flex-wrap gap-2 items-center text-xs overflow-hidden"
             >
-              <span className="text-brand-muted font-semibold uppercase text-[10px] tracking-wider">Active Filters:</span>
+              <span className="text-brand-muted font-semibold uppercase text-[10px] tracking-wider">{t('activeFilters')}</span>
               {search && (
                 <motion.span
                   layout
@@ -426,7 +429,7 @@ export const ProductListing: React.FC = () => {
                   exit={{ opacity: 0, scale: 0.9 }}
                   className="bg-brand-blush border border-brand-pink text-brand-maroon px-2.5 py-1 rounded-sm flex items-center gap-1.5 font-medium"
                 >
-                  Search: "{search}"
+                  "{search}"
                   <X size={12} className="cursor-pointer hover:text-brand-rose" onClick={() => updateFilters({ search: '' })} />
                 </motion.span>
               )}
@@ -439,7 +442,7 @@ export const ProductListing: React.FC = () => {
                   key={cat}
                   className="bg-brand-blush border border-brand-pink text-brand-maroon px-2.5 py-1 rounded-sm flex items-center gap-1.5 font-medium"
                 >
-                  {cat}
+                  {tCategory(cat)}
                   <X size={12} className="cursor-pointer hover:text-brand-rose" onClick={() => removeCategoryTag(cat)} />
                 </motion.span>
               ))}
@@ -452,7 +455,7 @@ export const ProductListing: React.FC = () => {
                   key={occ}
                   className="bg-brand-gold-light/80 border border-brand-gold/40 text-brand-maroon px-2.5 py-1 rounded-sm flex items-center gap-1.5 font-medium"
                 >
-                  {occ}
+                  {tOccasion(occ)}
                   <X size={12} className="cursor-pointer hover:text-brand-rose" onClick={() => removeOccasionTag(occ)} />
                 </motion.span>
               ))}
@@ -464,7 +467,7 @@ export const ProductListing: React.FC = () => {
                   exit={{ opacity: 0, scale: 0.9 }}
                   className="bg-brand-ivory border border-brand-pink text-brand-maroon px-2.5 py-1 rounded-sm flex items-center gap-1.5 font-mono"
                 >
-                  Under ₹{priceRange[1]}
+                  ≤ ₹{priceRange[1]}
                   <X size={12} className="cursor-pointer hover:text-brand-rose" onClick={() => updateFilters({ priceRange: [priceRange[0], 4000] })} />
                 </motion.span>
               )}
@@ -476,7 +479,7 @@ export const ProductListing: React.FC = () => {
                   exit={{ opacity: 0, scale: 0.9 }}
                   className="bg-brand-gold-light/80 border border-brand-gold/40 text-brand-maroon px-2.5 py-1 rounded-sm flex items-center gap-1.5 font-mono"
                 >
-                  {rating}+ Stars
+                  {rating}+ ★
                   <X size={12} className="cursor-pointer hover:text-brand-rose" onClick={() => updateFilters({ rating: null })} />
                 </motion.span>
               )}
@@ -484,7 +487,7 @@ export const ProductListing: React.FC = () => {
                 onClick={resetFilters}
                 className="text-[11px] text-brand-rose hover:underline cursor-pointer font-semibold ml-1"
               >
-                Reset All
+                {t('resetAll')}
               </button>
             </motion.div>
           )}
@@ -516,9 +519,9 @@ export const ProductListing: React.FC = () => {
             <div className="w-14 h-14 bg-brand-blush text-brand-maroon rounded-sm flex items-center justify-center border border-brand-pink">
               <Gift size={24} />
             </div>
-            <h3 className="font-serif font-semibold text-xl text-brand-maroon">No Items in Catalog</h3>
+            <h3 className="font-serif font-semibold text-xl text-brand-maroon">{t('noItemsTitle')}</h3>
             <p className="text-xs text-brand-muted max-w-sm leading-relaxed">
-              New royal keepsakes will appear here once added to the catalog.
+              {t('emptyCatalogDesc')}
             </p>
           </motion.div>
         ) : sortedProducts.length === 0 ? (
@@ -531,16 +534,16 @@ export const ProductListing: React.FC = () => {
             <div className="w-14 h-14 bg-brand-blush text-brand-maroon rounded-sm flex items-center justify-center border border-brand-pink">
               <SlidersHorizontal size={24} />
             </div>
-            <h3 className="font-serif font-semibold text-xl text-brand-maroon">No Gifts Match Your Selection</h3>
+            <h3 className="font-serif font-semibold text-xl text-brand-maroon">{t('noMatchesTitle')}</h3>
             <p className="text-xs text-brand-muted max-w-sm leading-relaxed">
-              No products matched your current filter combinations. Reset filters to view the complete collection.
+              {t('noMatchesDesc')}
             </p>
             <motion.button
               whileTap={{ scale: 0.97 }}
               onClick={resetFilters}
               className="bg-brand-maroon hover:bg-brand-wine text-brand-cream text-xs font-semibold px-6 py-2.5 rounded-sm transition-colors cursor-pointer"
             >
-              Clear All Filters
+              {t('clearAllFilters')}
             </motion.button>
           </motion.div>
         ) : viewMode === 'grid' ? (
@@ -591,14 +594,14 @@ export const ProductListing: React.FC = () => {
               className="relative bg-brand-ivory w-80 max-w-full h-full p-6 flex flex-col overflow-y-auto shadow-2xl z-10 border-r border-brand-gold/40"
             >
               <div className="flex items-center justify-between pb-4 border-b border-brand-pink/60 mb-5">
-                <h2 className="font-serif font-semibold text-xl text-brand-maroon">Filter Registry</h2>
+                <h2 className="font-serif font-semibold text-xl text-brand-maroon">{t('filterRegistry')}</h2>
                 <button onClick={() => setMobileFiltersOpen(false)} className="p-1 text-brand-muted hover:text-brand-maroon cursor-pointer">
                   <X size={20} />
                 </button>
               </div>
 
               <div className="mb-6">
-                <h3 className="text-[11px] uppercase tracking-[0.16em] font-semibold text-brand-gold mb-3">Departments</h3>
+                <h3 className="text-[11px] uppercase tracking-[0.16em] font-semibold text-brand-gold mb-3">{t('departments')}</h3>
                 <div className="flex flex-col gap-2.5">
                   {CATEGORIES.map(cat => (
                     <label key={cat} className="flex items-center gap-2.5 text-xs text-brand-muted hover:text-brand-maroon cursor-pointer">
@@ -608,14 +611,14 @@ export const ProductListing: React.FC = () => {
                         onChange={() => handleCategoryToggle(cat)}
                         className="rounded-sm w-4 h-4 border-brand-pink cursor-pointer accent-brand-maroon"
                       />
-                      <span>{cat}</span>
+                      <span>{tCategory(cat)}</span>
                     </label>
                   ))}
                 </div>
               </div>
 
               <div className="mb-6">
-                <h3 className="text-[11px] uppercase tracking-[0.16em] font-semibold text-brand-gold mb-3">Occasions</h3>
+                <h3 className="text-[11px] uppercase tracking-[0.16em] font-semibold text-brand-gold mb-3">{t('occasionsLabel')}</h3>
                 <div className="flex flex-col gap-2.5">
                   {OCCASIONS.map(occ => (
                     <label key={occ} className="flex items-center gap-2.5 text-xs text-brand-muted hover:text-brand-maroon cursor-pointer">
@@ -625,14 +628,14 @@ export const ProductListing: React.FC = () => {
                         onChange={() => handleOccasionToggle(occ)}
                         className="rounded-sm w-4 h-4 border-brand-pink cursor-pointer accent-brand-maroon"
                       />
-                      <span>{occ}</span>
+                      <span>{tOccasion(occ)}</span>
                     </label>
                   ))}
                 </div>
               </div>
 
               <div className="mb-6 pb-6 border-b border-brand-pink/60">
-                <h3 className="text-[11px] uppercase tracking-[0.16em] font-semibold text-brand-gold mb-3">Max Price</h3>
+                <h3 className="text-[11px] uppercase tracking-[0.16em] font-semibold text-brand-gold mb-3">{t('maxPrice')}</h3>
                 <div className="flex flex-col gap-2">
                   <input
                     type="range"
@@ -651,7 +654,7 @@ export const ProductListing: React.FC = () => {
               </div>
 
               <div className="mb-8">
-                <h3 className="text-[11px] uppercase tracking-[0.16em] font-semibold text-brand-gold mb-3">Minimum Rating</h3>
+                <h3 className="text-[11px] uppercase tracking-[0.16em] font-semibold text-brand-gold mb-3">{t('minimumRating')}</h3>
                 <div className="flex flex-col gap-2">
                   {[4.5, 4.0, 3.5].map(r => (
                     <button
@@ -668,7 +671,7 @@ export const ProductListing: React.FC = () => {
                           />
                         ))}
                       </div>
-                      <span className="font-mono text-[11px]">& Up ({r})</span>
+                      <span className="font-mono text-[11px]">{t('upSuffix')} ({r})</span>
                     </button>
                   ))}
                 </div>
@@ -679,7 +682,7 @@ export const ProductListing: React.FC = () => {
                 onClick={() => setMobileFiltersOpen(false)}
                 className="bg-brand-maroon text-brand-cream font-semibold py-3 rounded-sm text-xs tracking-wider uppercase mt-auto cursor-pointer text-center"
               >
-                Apply Filters
+                {t('applyFilters')}
               </motion.button>
             </motion.div>
           </div>
@@ -703,6 +706,7 @@ interface ListCardProps {
 }
 
 const ListCard: React.FC<ListCardProps> = ({ product, onViewProduct }) => {
+  const { t, tCategory } = useApp();
   const images = (Array.isArray(product?.images) && product.images.length > 0 ? product.images : [product?.image])
     .map(img => sanitizeImageUrl(img))
     .filter((img): img is string => Boolean(img));
@@ -718,10 +722,18 @@ const ListCard: React.FC<ListCardProps> = ({ product, onViewProduct }) => {
   );
 
   const badgeLabel = product.bestSeller
-    ? 'Bestseller'
+    ? t('tagBestseller')
     : discountPercentage > 0
       ? `-${discountPercentage}%`
       : null;
+
+  const availabilityLabel = (product.availability || 'In Stock').toLowerCase().includes('out')
+    ? t('outOfStock')
+    : (product.availability || '').toLowerCase().includes('made')
+      ? t('madeToOrder')
+      : (product.availability || '').toLowerCase().includes('pre')
+        ? t('preOrder')
+        : t('inStock');
 
   return (
     <motion.div
@@ -776,7 +788,7 @@ const ListCard: React.FC<ListCardProps> = ({ product, onViewProduct }) => {
 
       <div className="flex-1 flex flex-col justify-between py-1">
         <div>
-          <span className="text-[11px] text-brand-gold uppercase tracking-[0.14em] font-semibold">{product.category}</span>
+          <span className="text-[11px] text-brand-gold uppercase tracking-[0.14em] font-semibold">{tCategory(product.category)}</span>
 
           <h3
             onClick={() => onViewProduct(product.id)}
@@ -796,7 +808,7 @@ const ListCard: React.FC<ListCardProps> = ({ product, onViewProduct }) => {
               ))}
             </div>
             <span className="text-[10px] text-brand-muted font-mono font-medium tabular-nums">
-              {product.rating} ({product.reviewsCount} reviews)
+              {product.rating} ({product.reviewsCount} {t('reviewsLabel')})
             </span>
           </div>
 
@@ -816,14 +828,14 @@ const ListCard: React.FC<ListCardProps> = ({ product, onViewProduct }) => {
                 ? 'text-brand-rose'
                 : 'text-emerald-800'
             }`}>
-              {product.availability || 'In Stock'}
+              {availabilityLabel}
             </span>
           </div>
 
           <div className="flex items-center gap-2.5">
             {product.engravingAvailable && (
               <span className="text-[10px] text-brand-gold uppercase tracking-wider font-semibold">
-                Custom Engraving
+                {t('customEngravingShort')}
               </span>
             )}
             {safeProductLink ? (
@@ -835,7 +847,7 @@ const ListCard: React.FC<ListCardProps> = ({ product, onViewProduct }) => {
                 rel="noopener noreferrer"
                 className="bg-brand-maroon hover:bg-brand-wine text-brand-cream text-xs font-semibold px-4 py-2 rounded-sm transition-colors cursor-pointer"
               >
-                Shop Now
+                {t('shopNow')}
               </motion.a>
             ) : (
               <motion.button
@@ -844,7 +856,7 @@ const ListCard: React.FC<ListCardProps> = ({ product, onViewProduct }) => {
                 onClick={() => onViewProduct(product.id)}
                 className="bg-brand-maroon hover:bg-brand-wine text-brand-cream text-xs font-semibold px-4 py-2 rounded-sm transition-colors cursor-pointer"
               >
-                View Product
+                {t('viewProduct')}
               </motion.button>
             )}
           </div>

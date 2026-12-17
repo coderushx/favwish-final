@@ -7,11 +7,32 @@ import {
   signOut,
   onAuthStateChanged,
   signInWithPopup,
-  updateProfile
+  updateProfile,
+  sendEmailVerification
 } from 'firebase/auth';
-import { doc, getDoc, setDoc, collection, getDocs } from 'firebase/firestore';
-import { auth, db, googleAuthProvider } from '../lib/firebase';
+import {
+  doc,
+  getDoc,
+  setDoc,
+  updateDoc,
+  deleteDoc,
+  collection,
+  getDocs,
+  query,
+  limit,
+  orderBy,
+  serverTimestamp
+} from 'firebase/firestore';
+import { auth, db, googleAuthProvider, OperationType, handleFirestoreError } from '../lib/firebase';
 import { safeJsonParse, sanitizeImageUrl, sanitizeText } from '../lib/sanitize';
+import {
+  LanguageCode,
+  TranslationKeys,
+  isValidLanguageCode,
+  translate,
+  translateCategory,
+  translateOccasion,
+} from '../lib/i18n';
 
 interface AppContextType {
   products: Product[];
@@ -75,6 +96,14 @@ interface AppContextType {
   claimAdminPasscode: (passcode: string) => Promise<{ success: boolean; error?: string }>;
   unlockAdminPasscode: (passcode: string) => Promise<{ success: boolean; error?: string }>;
   lockAdminSession: () => Promise<void>;
+
+  language: LanguageCode;
+  setLanguage: (lang: LanguageCode) => void;
+  hasChosenLanguage: boolean;
+  confirmLanguageSelection: (lang?: LanguageCode) => void;
+  t: (key: TranslationKeys) => string;
+  tCategory: (category: string) => string;
+  tOccasion: (occasion: string) => string;
 }
 
 const defaultFilters: FilterOptions = {
@@ -140,12 +169,29 @@ const defaultCustomSlots: CustomSlot[] = Array.from({ length: 6 }, (_, i) => ({
   productId: null,
 }));
 
+const ADMIN_OWNER_EMAIL = 'monafate406@gmail.com';
+
 const safeGetStorage = (key: string): string | null => {
   try {
     return window.localStorage.getItem(key);
   } catch {
     return null;
   }
+};
+
+const isFirebaseAdminUser = () => {
+  const user = auth.currentUser;
+  return Boolean(
+    user &&
+    user.emailVerified &&
+    user.email?.toLowerCase() === ADMIN_OWNER_EMAIL
+  );
+};
+
+const sanitizeFirestoreImageUrl = (url: unknown): string => {
+  const safe = sanitizeImageUrl(url, { allowDataImage: false });
+  if (safe && safe.length <= 2048) return safe;
+  return '/curated_gift_package.jpg';
 };
 
 const isArrayGuard = <T,>(v: unknown): v is T[] => Array.isArray(v);
@@ -201,25 +247,114 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
   });
 
+  const [authReady, setAuthReady] = useState<boolean>(false);
   const [adminToken, setAdminToken] = useState<string | null>(null);
   const [isAdmin, setIsAdmin] = useState<boolean>(false);
   const [adminPasscodeConfigured, setAdminPasscodeConfigured] = useState<boolean>(false);
   const [adminPasscodeClaimed, setAdminPasscodeClaimed] = useState<boolean>(false);
 
+  const syncProductToFirestore = async (cleanProduct: Product, isNew: boolean) => {
+    const user = auth.currentUser;
+    if (!user || !user.emailVerified) return;
+
+    const fsImages = cleanProduct.images
+      .map((img) => sanitizeFirestoreImageUrl(img))
+      .slice(0, 8);
+    const primaryImage = fsImages[0] || '/curated_gift_package.jpg';
+    const docRef = doc(db, 'products', cleanProduct.id);
+    const path = `products/${cleanProduct.id}`;
+
+    let opType = OperationType.WRITE;
+
+    try {
+      const existingSnap = await getDoc(docRef);
+      const baseFields = {
+        name: sanitizeText(cleanProduct.name, 160),
+        category: sanitizeText(cleanProduct.category || 'Personalized Gifts', 80),
+        ...(cleanProduct.occasion ? { occasion: sanitizeText(cleanProduct.occasion, 80) } : {}),
+        price: Math.max(0, Math.min(1_000_000, Number(cleanProduct.price) || 0)),
+        originalPrice: Math.max(
+          Math.max(0, Math.min(1_000_000, Number(cleanProduct.price) || 0)),
+          Math.min(1_000_000, Number(cleanProduct.originalPrice) || Number(cleanProduct.price) || 0)
+        ),
+        ...(typeof cleanProduct.discount === 'number'
+          ? { discount: Math.max(0, Math.min(100, cleanProduct.discount)) }
+          : {}),
+        description: sanitizeText(cleanProduct.description || cleanProduct.name, 1200),
+        image: primaryImage,
+        images: fsImages.length > 0 ? fsImages : [primaryImage],
+        ...(cleanProduct.productLink ? { productLink: sanitizeText(cleanProduct.productLink, 2048) } : {}),
+        ...(cleanProduct.slotId ? { slotId: sanitizeText(cleanProduct.slotId, 32) } : {}),
+        ...(typeof cleanProduct.engravingAvailable === 'boolean'
+          ? { engravingAvailable: cleanProduct.engravingAvailable }
+          : {}),
+        ...(typeof cleanProduct.sizeAvailable === 'boolean'
+          ? { sizeAvailable: cleanProduct.sizeAvailable }
+          : {}),
+        ...(Array.isArray(cleanProduct.sizes) ? { sizes: cleanProduct.sizes.slice(0, 12) } : {}),
+        ...(typeof cleanProduct.colorAvailable === 'boolean'
+          ? { colorAvailable: cleanProduct.colorAvailable }
+          : {}),
+        ...(Array.isArray(cleanProduct.colors) ? { colors: cleanProduct.colors.slice(0, 12) } : {}),
+        ...(cleanProduct.availability ? { availability: sanitizeText(cleanProduct.availability, 32) } : {}),
+        updatedAt: serverTimestamp(),
+      };
+
+      if (existingSnap.exists() && !isNew) {
+        opType = OperationType.UPDATE;
+        await updateDoc(docRef, baseFields);
+      } else if (existingSnap.exists()) {
+        opType = OperationType.UPDATE;
+        await updateDoc(docRef, baseFields);
+      } else {
+        opType = OperationType.CREATE;
+        await setDoc(docRef, {
+          id: cleanProduct.id,
+          ...baseFields,
+          rating: typeof cleanProduct.rating === 'number' ? cleanProduct.rating : 4.9,
+          reviewsCount: typeof cleanProduct.reviewsCount === 'number' ? cleanProduct.reviewsCount : 1,
+          createdBy: user.uid,
+          createdAt: serverTimestamp(),
+        });
+      }
+    } catch (error) {
+      handleFirestoreError(error, opType, path);
+    }
+  };
+
+  const syncSlotToFirestore = async (slot: CustomSlot) => {
+    const user = auth.currentUser;
+    if (!user || !user.emailVerified) return;
+    const path = `customSlots/${slot.slotId}`;
+    try {
+      await setDoc(doc(db, 'customSlots', slot.slotId), {
+        slotId: sanitizeText(slot.slotId, 32),
+        slotNumber: Math.max(1, Math.min(24, Number(slot.slotNumber) || 1)),
+        label: sanitizeText(slot.label, 64),
+        productId: slot.productId ? sanitizeText(slot.productId, 64) : null,
+        updatedBy: user.uid,
+        updatedAt: serverTimestamp(),
+      });
+    } catch (error) {
+      handleFirestoreError(error, OperationType.WRITE, path);
+    }
+  };
+
   const updateProductImages = (productId: string, newImages: string[]) => {
-    if (!isAdmin) return;
+    if (!isAdmin && !isFirebaseAdminUser()) return;
     const safeList = (newImages || [])
       .map((img) => sanitizeImageUrl(img))
       .filter((img): img is string => Boolean(img));
     if (safeList.length === 0) return;
 
+    const targetProduct = products.find(p => p.id === productId);
     setProducts(prev =>
       prev.map(p => (p.id === productId ? { ...p, image: safeList[0], images: safeList } : p))
     );
 
     try {
       const overrides = safeJsonParse<Record<string, string[]>>(
-        localStorage.getItem('fc_custom_products'),
+        safeGetStorage('fc_custom_products'),
         {},
         isObjectGuard
       );
@@ -228,10 +363,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     } catch (e) {
       console.warn('Could not save custom images:', e);
     }
+
+    if (targetProduct && isFirebaseAdminUser() && safeList.some(u => !u.startsWith('data:'))) {
+      syncProductToFirestore(
+        { ...targetProduct, image: safeList[0], images: safeList },
+        false
+      ).catch((err) => console.warn('Firestore image sync notice:', err));
+    }
   };
 
   const addProduct = (newProduct: Product) => {
-    if (!isAdmin) return;
+    if (!isAdmin && !isFirebaseAdminUser()) return;
     const safeImg = sanitizeImageUrl(newProduct.image) || '/curated_gift_package.jpg';
     const safeImgs = (Array.isArray(newProduct.images) ? newProduct.images : [safeImg])
       .map((u) => sanitizeImageUrl(u))
@@ -246,6 +388,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       images: safeImgs.length > 0 ? safeImgs : [safeImg]
     };
 
+    const isExisting = products.some(p => p.id === cleanProduct.id);
     setProducts(prev => {
       const exists = prev.some(p => p.id === cleanProduct.id);
       if (exists) {
@@ -256,7 +399,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     try {
       const list = safeJsonParse<Product[]>(
-        localStorage.getItem('fc_user_added_products'),
+        safeGetStorage('fc_user_added_products'),
         [],
         isArrayGuard<Product>
       );
@@ -265,11 +408,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     } catch (e) {
       console.warn('Could not persist added product:', e);
     }
+
+    syncProductToFirestore(cleanProduct, !isExisting).catch((err) =>
+      console.warn('Firestore product sync notice:', err)
+    );
   };
 
   const [customSlots, setCustomSlots] = useState<CustomSlot[]>(() => {
     const parsed = safeJsonParse<CustomSlot[]>(
-      localStorage.getItem('fc_custom_slots'),
+      safeGetStorage('fc_custom_slots'),
       defaultCustomSlots,
       isArrayGuard<CustomSlot>
     ).filter(
@@ -291,7 +438,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, [customSlots]);
 
   const assignProductToSlot = (slotId: string, product: Product) => {
-    if (!isAdmin) return;
+    if (!isAdmin && !isFirebaseAdminUser()) return;
     const safeSlotId = sanitizeText(slotId, 32);
     if (!safeSlotId) return;
 
@@ -302,28 +449,32 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     addProduct(productWithSlot);
 
-    setCustomSlots(prev => {
-      const exists = prev.some(s => s.slotId === safeSlotId);
-      if (exists) {
-        return prev.map(s =>
-          s.slotId === safeSlotId ? { ...s, productId: productWithSlot.id } : s
-        );
-      }
-      const nextNum = prev.length + 1;
-      return [
-        ...prev,
-        {
+    const existingSlot = customSlots.find(s => s.slotId === safeSlotId);
+    const nextNum = customSlots.reduce((max, s) => Math.max(max, s.slotNumber), 0) + 1;
+    const updatedSlot: CustomSlot = existingSlot
+      ? { ...existingSlot, productId: productWithSlot.id }
+      : {
           slotId: safeSlotId,
           slotNumber: nextNum,
           label: `Custom Slot ${String(nextNum).padStart(2, '0')}`,
           productId: productWithSlot.id,
-        },
-      ];
+        };
+
+    setCustomSlots(prev => {
+      const exists = prev.some(s => s.slotId === safeSlotId);
+      if (exists) {
+        return prev.map(s => (s.slotId === safeSlotId ? { ...s, productId: productWithSlot.id } : s));
+      }
+      return [...prev, updatedSlot];
     });
+
+    syncSlotToFirestore(updatedSlot).catch((err) =>
+      console.warn('Firestore slot sync notice:', err)
+    );
   };
 
   const clearCustomSlot = (slotId: string) => {
-    if (!isAdmin) return;
+    if (!isAdmin && !isFirebaseAdminUser()) return;
     const targetSlot = customSlots.find(s => s.slotId === slotId);
     const removedProdId = targetSlot?.productId;
 
@@ -331,13 +482,19 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       prev.map(s => (s.slotId === slotId ? { ...s, productId: null } : s))
     );
 
+    if (targetSlot) {
+      syncSlotToFirestore({ ...targetSlot, productId: null }).catch((err) =>
+        console.warn('Firestore slot clear notice:', err)
+      );
+    }
+
     if (removedProdId && removedProdId.startsWith('product-')) {
       const isBaseProduct = MOCK_PRODUCTS.some(p => p.id === removedProdId);
       if (!isBaseProduct) {
         setProducts(prev => prev.filter(p => p.id !== removedProdId));
         try {
           const list = safeJsonParse<Product[]>(
-            localStorage.getItem('fc_user_added_products'),
+            safeGetStorage('fc_user_added_products'),
             [],
             isArrayGuard<Product>
           );
@@ -348,25 +505,35 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         } catch {
           // Ignore storage error
         }
+        if (isFirebaseAdminUser()) {
+          deleteDoc(doc(db, 'products', removedProdId)).catch((err) =>
+            console.warn('Firestore product delete notice:', err)
+          );
+        }
       }
     }
   };
 
   const addExtraCustomSlot = () => {
-    if (!isAdmin) return;
+    if (!isAdmin && !isFirebaseAdminUser()) return;
+    if (customSlots.length >= 24) return;
+
+    const nextNum = customSlots.reduce((max, s) => Math.max(max, s.slotNumber), 0) + 1;
+    const createdSlot: CustomSlot = {
+      slotId: `slot-${nextNum}`,
+      slotNumber: nextNum,
+      label: `Custom Slot ${String(nextNum).padStart(2, '0')}`,
+      productId: null,
+    };
+
     setCustomSlots(prev => {
-      if (prev.length >= 24) return prev;
-      const nextNum = prev.reduce((max, s) => Math.max(max, s.slotNumber), 0) + 1;
-      return [
-        ...prev,
-        {
-          slotId: `slot-${nextNum}`,
-          slotNumber: nextNum,
-          label: `Custom Slot ${String(nextNum).padStart(2, '0')}`,
-          productId: null,
-        },
-      ];
+      if (prev.length >= 24 || prev.some(s => s.slotId === createdSlot.slotId)) return prev;
+      return [...prev, createdSlot];
     });
+
+    syncSlotToFirestore(createdSlot).catch((err) =>
+      console.warn('Firestore new slot sync notice:', err)
+    );
   };
 
   const [cart, setCart] = useState<CartItem[]>(() =>
@@ -389,6 +556,53 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [orders, setOrders] = useState<Order[]>(() =>
     safeJsonParse<Order[]>(localStorage.getItem('fc_orders'), defaultOrders, isArrayGuard<Order>)
   );
+
+  const [language, setLanguageState] = useState<LanguageCode>(() => {
+    const stored = safeGetStorage('fc_language');
+    return isValidLanguageCode(stored) ? stored : 'en';
+  });
+
+  const [hasChosenLanguage, setHasChosenLanguage] = useState<boolean>(() => {
+    return safeGetStorage('fc_language_chosen') === 'true';
+  });
+
+  const persistLanguageChosen = useCallback(() => {
+    setHasChosenLanguage(true);
+    try {
+      localStorage.setItem('fc_language_chosen', 'true');
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, []);
+
+  const setLanguage = useCallback((lang: LanguageCode) => {
+    if (isValidLanguageCode(lang)) {
+      setLanguageState(lang);
+      persistLanguageChosen();
+    }
+  }, [persistLanguageChosen]);
+
+  const confirmLanguageSelection = useCallback((lang?: LanguageCode) => {
+    if (lang && isValidLanguageCode(lang)) {
+      setLanguageState(lang);
+    }
+    persistLanguageChosen();
+  }, [persistLanguageChosen]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('fc_language', language);
+    } catch {
+      // Ignore storage quota errors
+    }
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = language;
+    }
+  }, [language]);
+
+  const t = useCallback((key: TranslationKeys) => translate(language, key), [language]);
+  const tCategory = useCallback((category: string) => translateCategory(language, category), [language]);
+  const tOccasion = useCallback((occasion: string) => translateOccasion(language, occasion), [language]);
 
   const [currentUser, setCurrentUser] = useState<{ name: string; email: string; loggedIn: boolean; uid?: string; phone?: string }>(() => {
     const isDemo = localStorage.getItem('fc_demo_user') === 'true';
@@ -435,8 +649,79 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
   }, [orders]);
 
+  // Load public storefront custom products & custom slots from Firestore on boot
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const productsSnap = await getDocs(query(collection(db, 'products'), limit(50)));
+        if (!active) return;
+        const fsProducts: Product[] = [];
+        productsSnap.forEach((d) => {
+          const data = d.data() as Product;
+          if (data && typeof data.id === 'string' && typeof data.name === 'string') {
+            const safeImg = sanitizeImageUrl(data.image) || '/curated_gift_package.jpg';
+            const safeImgs = (Array.isArray(data.images) ? data.images : [safeImg])
+              .map((u) => sanitizeImageUrl(u))
+              .filter((u): u is string => Boolean(u));
+            fsProducts.push({
+              ...data,
+              image: safeImgs[0] || safeImg,
+              images: safeImgs.length > 0 ? safeImgs : [safeImg],
+            });
+          }
+        });
+        if (fsProducts.length > 0) {
+          setProducts(prev => {
+            const map = new Map<string, Product>();
+            fsProducts.forEach((p) => map.set(p.id, p));
+            prev.forEach((p) => {
+              if (!map.has(p.id)) map.set(p.id, p);
+            });
+            return Array.from(map.values());
+          });
+        }
+      } catch (error) {
+        console.warn('Firestore public products fetch notice:', error);
+      }
+
+      try {
+        const slotsSnap = await getDocs(
+          query(collection(db, 'customSlots'), orderBy('slotNumber', 'asc'), limit(24))
+        );
+        if (!active) return;
+        const fsSlots: CustomSlot[] = [];
+        slotsSnap.forEach((d) => {
+          const s = d.data() as CustomSlot;
+          if (s && typeof s.slotId === 'string' && typeof s.slotNumber === 'number') {
+            fsSlots.push({
+              slotId: s.slotId,
+              slotNumber: s.slotNumber,
+              label: s.label,
+              productId: s.productId ?? null,
+            });
+          }
+        });
+        if (fsSlots.length > 0) {
+          setCustomSlots(prev => {
+            const merged = new Map<string, CustomSlot>();
+            prev.forEach((s) => merged.set(s.slotId, s));
+            fsSlots.forEach((s) => merged.set(s.slotId, s));
+            return Array.from(merged.values()).sort((a, b) => a.slotNumber - b.slotNumber);
+          });
+        }
+      } catch (error) {
+        console.warn('Firestore public customSlots fetch notice:', error);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, async (user) => {
+      setAuthReady(true);
       if (user) {
         localStorage.removeItem('fc_demo_user');
         let customName = user.displayName;
@@ -451,12 +736,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         });
 
         (async () => {
+          const userPath = `users/${user.uid}`;
           try {
-            const userDocPromise = getDoc(doc(db, 'users', user.uid));
-            const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('Firestore timeout')), 1500));
-            const userDocSnap = await Promise.race([userDocPromise, timeoutPromise]) as any;
-
-            if (userDocSnap && userDocSnap.exists()) {
+            const userDocSnap = await getDoc(doc(db, 'users', user.uid));
+            if (userDocSnap.exists()) {
               const data = userDocSnap.data();
               if (data.name) customName = data.name;
               if (data.phone) customPhone = data.phone;
@@ -465,32 +748,62 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
                 name: customName || prev.name,
                 phone: customPhone || prev.phone
               }));
-            }
-          } catch (e) {
-            console.warn('Could not fetch user profile doc:', e);
-          }
-
-          try {
-            const ordersRef = collection(db, 'users', user.uid, 'orders');
-            const ordersPromise = getDocs(ordersRef);
-            const timeoutPromise = new Promise((_, reject) => setTimeout(() => reject(new Error('Firestore timeout')), 1500));
-            const querySnapshot = await Promise.race([ordersPromise, timeoutPromise]) as any;
-
-            const fetchedOrders: Order[] = [];
-            if (querySnapshot && querySnapshot.forEach) {
-              querySnapshot.forEach((d: any) => {
-                fetchedOrders.push(d.data() as Order);
+            } else if (user.emailVerified) {
+              await setDoc(doc(db, 'users', user.uid), {
+                name: sanitizeText(customName || user.email?.split('@')[0] || 'Valued Patron', 100),
+                ...(user.email ? { email: sanitizeText(user.email, 160) } : {}),
+                ...(customPhone ? { phone: sanitizeText(customPhone, 30) } : {}),
+                updatedAt: serverTimestamp()
               });
             }
+          } catch (e) {
+            try {
+              handleFirestoreError(e, OperationType.GET, userPath);
+            } catch {
+              // Structured error logged by handleFirestoreError
+            }
+          }
+
+          const ordersPath = `users/${user.uid}/orders`;
+          try {
+            const ordersQuery = query(collection(db, 'users', user.uid, 'orders'), limit(50));
+            const querySnapshot = await getDocs(ordersQuery);
+            const fetchedOrders: Order[] = [];
+            querySnapshot.forEach((d) => {
+              fetchedOrders.push(d.data() as Order);
+            });
             if (fetchedOrders.length > 0) {
               setOrders(fetchedOrders);
             }
           } catch (error) {
-            console.warn('Failed to fetch user orders. Using local storage.', error);
+            try {
+              handleFirestoreError(error, OperationType.LIST, ordersPath);
+            } catch {
+              // Keep local orders fallback
+            }
+          }
+
+          const addressesPath = `users/${user.uid}/addresses`;
+          try {
+            const addrQuery = query(collection(db, 'users', user.uid, 'addresses'), limit(25));
+            const addrSnap = await getDocs(addrQuery);
+            const fetchedAddresses: Address[] = [];
+            addrSnap.forEach((d) => {
+              fetchedAddresses.push(d.data() as Address);
+            });
+            if (fetchedAddresses.length > 0) {
+              setAddresses(fetchedAddresses);
+            }
+          } catch (error) {
+            try {
+              handleFirestoreError(error, OperationType.LIST, addressesPath);
+            } catch {
+              // Keep local addresses fallback
+            }
           }
         })();
       } else {
-        const isDemo = localStorage.getItem('fc_demo_user') === 'true';
+        const isDemo = safeGetStorage('fc_demo_user') === 'true';
         if (isDemo) {
           setCurrentUser({
             name: 'Lovely Guest (Demo Mode)',
@@ -511,7 +824,13 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, []);
 
   const refreshAdminStatus = useCallback(async (overrideToken?: string | null) => {
+    if (!authReady && !auth.currentUser) return;
     const activeToken = overrideToken !== undefined ? overrideToken : adminToken;
+
+    if (isFirebaseAdminUser()) {
+      setIsAdmin(true);
+    }
+
     try {
       const headers: Record<string, string> = {};
       if (auth.currentUser) {
@@ -531,20 +850,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const res = await fetch('/api/admin/status', { headers });
       if (!res.ok) return;
       const data = await res.json();
-      setIsAdmin(Boolean(data.isAdmin));
+      setIsAdmin(Boolean(data.isAdmin) || isFirebaseAdminUser());
       setAdminPasscodeConfigured(Boolean(data.passcodeConfigured));
       setAdminPasscodeClaimed(Boolean(data.claimed));
       if (!data.isAdmin && activeToken) {
         setAdminToken(null);
       }
     } catch {
-      // Keep current state on transient network failure
+      if (isFirebaseAdminUser()) {
+        setIsAdmin(true);
+      }
     }
-  }, [adminToken]);
+  }, [adminToken, authReady]);
 
   useEffect(() => {
     refreshAdminStatus();
-  }, [currentUser.uid, currentUser.loggedIn, refreshAdminStatus]);
+  }, [authReady, currentUser.uid, currentUser.loggedIn, refreshAdminStatus]);
 
   const claimAdminPasscode = async (passcode: string): Promise<{ success: boolean; error?: string }> => {
     try {
@@ -715,6 +1036,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setSearchQueryState('');
   };
 
+  const ensureFirestoreUserDoc = async (uid: string) => {
+    const user = auth.currentUser;
+    if (!user || !user.emailVerified || user.uid !== uid) return false;
+    const userRef = doc(db, 'users', uid);
+    const snap = await getDoc(userRef);
+    if (!snap.exists()) {
+      await setDoc(userRef, {
+        name: sanitizeText(user.displayName || user.email?.split('@')[0] || 'Valued Patron', 100),
+        ...(user.email ? { email: sanitizeText(user.email, 160) } : {}),
+        ...(user.phoneNumber ? { phone: sanitizeText(user.phoneNumber, 30) } : {}),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    return true;
+  };
+
   const addAddress = (addr: Omit<Address, 'id'>) => {
     const id = `addr-${Date.now()}`;
     const newAddress: Address = {
@@ -722,7 +1059,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       name: sanitizeText(addr.name, 100),
       street: sanitizeText(addr.street, 200),
       city: sanitizeText(addr.city, 80),
-      state: sanitizeText(addr.state, 60),
+      state: sanitizeText(addr.state, 80),
       zipCode: sanitizeText(addr.zipCode, 20),
       phone: sanitizeText(addr.phone, 30),
       isDefault: Boolean(addr.isDefault)
@@ -734,6 +1071,28 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       return [...prev, newAddress];
     });
+
+    const user = auth.currentUser;
+    if (user && user.emailVerified) {
+      const addrPath = `users/${user.uid}/addresses/${id}`;
+      (async () => {
+        try {
+          await ensureFirestoreUserDoc(user.uid);
+          await setDoc(doc(db, 'users', user.uid, 'addresses', id), {
+            ...newAddress,
+            userId: user.uid,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          });
+        } catch (error) {
+          try {
+            handleFirestoreError(error, OperationType.CREATE, addrPath);
+          } catch {
+            // Structured error logged
+          }
+        }
+      })();
+    }
   };
 
   const updateAddress = (updated: Address) => {
@@ -744,6 +1103,27 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       return current;
     });
+
+    const user = auth.currentUser;
+    if (user && user.emailVerified) {
+      const addrPath = `users/${user.uid}/addresses/${updated.id}`;
+      updateDoc(doc(db, 'users', user.uid, 'addresses', updated.id), {
+        name: sanitizeText(updated.name, 100),
+        street: sanitizeText(updated.street, 200),
+        city: sanitizeText(updated.city, 80),
+        state: sanitizeText(updated.state, 80),
+        zipCode: sanitizeText(updated.zipCode, 20),
+        phone: sanitizeText(updated.phone, 30),
+        isDefault: Boolean(updated.isDefault),
+        updatedAt: serverTimestamp(),
+      }).catch((error) => {
+        try {
+          handleFirestoreError(error, OperationType.UPDATE, addrPath);
+        } catch {
+          // Structured error logged
+        }
+      });
+    }
   };
 
   const deleteAddress = (id: string) => {
@@ -754,6 +1134,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       return filtered;
     });
+
+    const user = auth.currentUser;
+    if (user && user.emailVerified) {
+      const addrPath = `users/${user.uid}/addresses/${id}`;
+      deleteDoc(doc(db, 'users', user.uid, 'addresses', id)).catch((error) => {
+        try {
+          handleFirestoreError(error, OperationType.DELETE, addrPath);
+        } catch {
+          // Structured error logged
+        }
+      });
+    }
   };
 
   const placeOrder = async (address: Address, paymentMethod: string) => {
@@ -762,7 +1154,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const shipping = subtotal >= 999 ? 0 : 99;
     const total = subtotal - discount + shipping;
 
-    const itemsOrdered = cart.map(item => {
+    const itemsOrdered = cart.slice(0, 50).map(item => {
       const p = item.personalization;
       const opts: string[] = [];
       if (p.selectedColor) opts.push(`Color: ${p.selectedColor}`);
@@ -770,11 +1162,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (p.engravingText) opts.push(`Engraving: "${p.engravingText}"`);
 
       return {
-        id: item.id,
-        name: item.product.name,
-        price: item.product.price,
-        quantity: item.quantity,
-        image: item.product.image,
+        id: sanitizeText(item.id, 128),
+        name: sanitizeText(item.product.name, 160),
+        price: Number(item.product.price) || 0,
+        quantity: Number(item.quantity) || 1,
+        image: sanitizeFirestoreImageUrl(item.product.image),
         personalizationText: opts.join(', ')
       };
     });
@@ -787,15 +1179,39 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       discount,
       shipping,
       total,
-      address,
-      paymentMethod,
+      address: {
+        id: sanitizeText(address.id || `addr-${Date.now()}`, 64),
+        name: sanitizeText(address.name, 100),
+        street: sanitizeText(address.street, 200),
+        city: sanitizeText(address.city, 80),
+        state: sanitizeText(address.state, 80),
+        zipCode: sanitizeText(address.zipCode, 20),
+        phone: sanitizeText(address.phone, 30),
+        isDefault: Boolean(address.isDefault),
+      },
+      paymentMethod: sanitizeText(paymentMethod, 64) || 'Card Payment',
       status: 'Processing',
       trackingNumber: `TRK-${Math.floor(100000000 + Math.random() * 900000000)}`
     };
 
-    if (currentUser.uid && currentUser.uid !== 'demo-user-id') {
-      setDoc(doc(db, 'users', currentUser.uid, 'orders', newOrder.id), newOrder)
-        .catch(error => console.warn('Could not sync order to Firestore:', error));
+    const user = auth.currentUser;
+    if (user && user.emailVerified && currentUser.uid !== 'demo-user-id') {
+      const orderPath = `users/${user.uid}/orders/${newOrder.id}`;
+      try {
+        await ensureFirestoreUserDoc(user.uid);
+        await setDoc(doc(db, 'users', user.uid, 'orders', newOrder.id), {
+          ...newOrder,
+          userId: user.uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      } catch (error) {
+        try {
+          handleFirestoreError(error, OperationType.CREATE, orderPath);
+        } catch {
+          // Structured error logged; keep local order confirmation working
+        }
+      }
     }
 
     setOrders(prev => [newOrder, ...prev]);
@@ -816,11 +1232,20 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const userCredential = await createUserWithEmailAndPassword(auth, cleanEmail, password);
     if (userCredential.user) {
       updateProfile(userCredential.user, { displayName }).catch(e => console.warn(e));
-      setDoc(doc(db, 'users', userCredential.user.uid), {
-        name: displayName,
-        email: cleanEmail,
-        createdAt: new Date().toISOString()
-      }, { merge: true }).catch(e => console.warn(e));
+      sendEmailVerification(userCredential.user).catch(e => console.warn('Verification email notice:', e));
+      if (userCredential.user.emailVerified) {
+        setDoc(doc(db, 'users', userCredential.user.uid), {
+          name: displayName,
+          email: cleanEmail,
+          updatedAt: serverTimestamp()
+        }, { merge: true }).catch(error => {
+          try {
+            handleFirestoreError(error, OperationType.WRITE, `users/${userCredential.user.uid}`);
+          } catch {
+            // Structured error logged
+          }
+        });
+      }
     }
   };
 
@@ -828,10 +1253,18 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     localStorage.removeItem('fc_demo_user');
     const userCredential = await signInWithPopup(auth, googleAuthProvider);
     if (userCredential.user) {
-      setDoc(doc(db, 'users', userCredential.user.uid), {
-        name: userCredential.user.displayName || 'Valued Patron',
-        email: userCredential.user.email || ''
-      }, { merge: true }).catch(e => console.warn(e));
+      const uid = userCredential.user.uid;
+      setDoc(doc(db, 'users', uid), {
+        name: sanitizeText(userCredential.user.displayName || 'Valued Patron', 100),
+        ...(userCredential.user.email ? { email: sanitizeText(userCredential.user.email, 160) } : {}),
+        updatedAt: serverTimestamp()
+      }, { merge: true }).catch(error => {
+        try {
+          handleFirestoreError(error, OperationType.WRITE, `users/${uid}`);
+        } catch {
+          // Structured error logged
+        }
+      });
     }
   };
 
@@ -887,13 +1320,17 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       } catch (e) {
         console.warn('Could not update auth profile:', e);
       }
-      try {
-        await setDoc(doc(db, 'users', auth.currentUser.uid), {
-          name: cleanName,
-          ...(cleanPhone ? { phone: cleanPhone } : {})
-        }, { merge: true });
-      } catch (e) {
-        console.warn('Could not update firestore profile:', e);
+      if (auth.currentUser.emailVerified) {
+        const userPath = `users/${auth.currentUser.uid}`;
+        try {
+          await setDoc(doc(db, 'users', auth.currentUser.uid), {
+            name: cleanName,
+            ...(cleanPhone ? { phone: cleanPhone } : {}),
+            updatedAt: serverTimestamp()
+          }, { merge: true });
+        } catch (e) {
+          handleFirestoreError(e, OperationType.WRITE, userPath);
+        }
       }
     }
   };
@@ -961,7 +1398,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         refreshAdminStatus,
         claimAdminPasscode,
         unlockAdminPasscode,
-        lockAdminSession
+        lockAdminSession,
+
+        language,
+        setLanguage,
+        hasChosenLanguage,
+        confirmLanguageSelection,
+        t,
+        tCategory,
+        tOccasion
       }}
     >
       {children}

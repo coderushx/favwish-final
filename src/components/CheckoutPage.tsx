@@ -14,6 +14,7 @@ export const CheckoutPage: React.FC = () => {
     placeOrder,
     setPage,
     promoApplied,
+    t,
   } = useApp();
 
   const defaultAddr = addresses.find(a => a.isDefault) || addresses[0];
@@ -71,7 +72,7 @@ export const CheckoutPage: React.FC = () => {
     setCheckoutError(null);
   };
 
-  const handlePlaceOrderSubmit = () => {
+  const handlePlaceOrderSubmit = async () => {
     setCheckoutError(null);
     let finalAddress = addresses.find(a => a.id === selectedAddressId);
 
@@ -113,7 +114,7 @@ export const CheckoutPage: React.FC = () => {
           ? 'UPI Instant Transfer'
           : 'Cash on Delivery (COD)';
 
-    const ord = placeOrder(finalAddress, payMethodLabel);
+    const ord = await placeOrder(finalAddress, payMethodLabel);
     setCardNumber('');
     setCardExpiry('');
     setCardCvv('');
@@ -139,13 +140,13 @@ export const CheckoutPage: React.FC = () => {
         </motion.div>
 
         <p className="text-[11px] uppercase tracking-[0.2em] text-brand-gold font-semibold mb-1.5">
-          Order Confirmed
+          {t('orderConfirmed')}
         </p>
         <h1 className="font-serif font-semibold text-3xl text-brand-maroon leading-tight">
-          Your Keepsakes Are Being Prepared
+          {t('orderBeingPrepared')}
         </h1>
         <p className="text-sm text-brand-muted max-w-lg mx-auto mt-2 leading-relaxed font-sans">
-          Your order is confirmed. Our artisans are finishing your custom presentation in velvet-lined royal boxes.
+          {t('velvetPackagingNote')}
         </p>
 
         <motion.div
@@ -199,7 +200,7 @@ export const CheckoutPage: React.FC = () => {
             onClick={() => setPage('home')}
             className="bg-brand-ivory hover:bg-brand-blush text-brand-maroon font-semibold text-xs px-6 py-3 rounded-sm border border-brand-pink transition-colors uppercase tracking-wider cursor-pointer"
           >
-            Back To Home
+            {t('backToHome')}
           </motion.button>
           <motion.button
             whileTap={{ scale: 0.97 }}
@@ -212,7 +213,7 @@ export const CheckoutPage: React.FC = () => {
             }}
             className="bg-brand-maroon hover:bg-brand-wine text-brand-gold-light font-semibold text-xs px-6 py-3 rounded-sm border border-brand-gold/50 transition-colors uppercase tracking-wider cursor-pointer"
           >
-            View Order History
+            {t('viewOrderHistory')}
           </motion.button>
         </div>
       </motion.div>
@@ -228,14 +229,14 @@ export const CheckoutPage: React.FC = () => {
         className="max-w-3xl mx-auto px-4 py-16 text-center"
       >
         <AlertCircle size={44} className="text-brand-rose mx-auto mb-4" />
-        <h2 className="font-serif font-semibold text-2xl text-brand-maroon">Your Bag is Empty</h2>
-        <p className="text-sm text-brand-muted mt-2 mb-6">Select at least one keepsake before proceeding to checkout.</p>
+        <h2 className="font-serif font-semibold text-2xl text-brand-maroon">{t('emptyBagTitle')}</h2>
+        <p className="text-sm text-brand-muted mt-2 mb-6">{t('emptyBagDesc')}</p>
         <motion.button
           whileTap={{ scale: 0.97 }}
           onClick={() => setPage('shop')}
           className="bg-brand-maroon text-brand-cream text-xs font-semibold px-6 py-2.5 rounded-sm hover:bg-brand-wine transition-colors cursor-pointer"
         >
-          Browse Catalog
+          {t('exploreGiftRegistry')}
         </motion.button>
       </motion.div>
     );
@@ -250,10 +251,10 @@ export const CheckoutPage: React.FC = () => {
         className="mb-8"
       >
         <p className="text-[11px] uppercase tracking-[0.2em] text-brand-gold font-semibold mb-1">
-          FavWish Dispatch
+          {t('favwishDispatch')}
         </p>
         <h1 className="font-serif font-semibold text-2xl md:text-3xl text-brand-maroon">
-          Secure Registry Checkout
+          {t('secureCheckout')}
         </h1>
       </motion.div>
 
@@ -283,7 +284,7 @@ export const CheckoutPage: React.FC = () => {
           <div className="bg-brand-ivory rounded-sm border border-brand-pink p-6 flex flex-col gap-4">
             <h2 className="font-serif font-semibold text-xl text-brand-maroon flex items-center gap-2.5">
               <span className="w-6 h-6 rounded-sm bg-brand-maroon text-brand-gold-light text-xs flex items-center justify-center font-mono font-semibold">1</span>
-              Shipping Registry Address
+              {t('shippingRegistryAddress')}
             </h2>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-2">
@@ -334,8 +335,8 @@ export const CheckoutPage: React.FC = () => {
                   className="mt-0.5 accent-brand-maroon w-4 h-4"
                 />
                 <div className="text-xs">
-                  <span className="font-semibold text-brand-maroon text-sm block">Ship to a New Address</span>
-                  <span className="text-brand-muted mt-1 block">Enter recipient delivery details below</span>
+                  <span className="font-semibold text-brand-maroon text-sm block">{t('shipToNewAddress')}</span>
+                  <span className="text-brand-muted mt-1 block">{t('enterRecipientDetails')}</span>
                 </div>
               </label>
             </div>
@@ -350,10 +351,10 @@ export const CheckoutPage: React.FC = () => {
                   onSubmit={handleAddNewAddress}
                   className="border-t border-brand-pink/60 pt-4 flex flex-col gap-3 text-xs overflow-hidden"
                 >
-                  <h3 className="font-serif font-semibold text-brand-maroon text-sm">New Recipient Address</h3>
+                  <h3 className="font-serif font-semibold text-brand-maroon text-sm">{t('newRecipientAddress')}</h3>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div className="flex flex-col gap-1">
-                      <label className="text-brand-muted font-semibold uppercase text-[10px] tracking-wider">Full Name</label>
+                      <label className="text-brand-muted font-semibold uppercase text-[10px] tracking-wider">{t('fullName')}</label>
                       <input
                         type="text"
                         required
@@ -365,7 +366,7 @@ export const CheckoutPage: React.FC = () => {
                       />
                     </div>
                     <div className="flex flex-col gap-1">
-                      <label className="text-brand-muted font-semibold uppercase text-[10px] tracking-wider">Phone Number</label>
+                      <label className="text-brand-muted font-semibold uppercase text-[10px] tracking-wider">{t('phoneNumber')}</label>
                       <input
                         type="tel"
                         required
@@ -379,7 +380,7 @@ export const CheckoutPage: React.FC = () => {
                   </div>
 
                   <div className="flex flex-col gap-1">
-                    <label className="text-brand-muted font-semibold uppercase text-[10px] tracking-wider">Street Address</label>
+                    <label className="text-brand-muted font-semibold uppercase text-[10px] tracking-wider">{t('streetAddress')}</label>
                     <input
                       type="text"
                       required
@@ -393,7 +394,7 @@ export const CheckoutPage: React.FC = () => {
 
                   <div className="grid grid-cols-3 gap-3">
                     <div className="flex flex-col gap-1">
-                      <label className="text-brand-muted font-semibold uppercase text-[10px] tracking-wider">City</label>
+                      <label className="text-brand-muted font-semibold uppercase text-[10px] tracking-wider">{t('city')}</label>
                       <input
                         type="text"
                         required
@@ -405,7 +406,7 @@ export const CheckoutPage: React.FC = () => {
                       />
                     </div>
                     <div className="flex flex-col gap-1">
-                      <label className="text-brand-muted font-semibold uppercase text-[10px] tracking-wider">State</label>
+                      <label className="text-brand-muted font-semibold uppercase text-[10px] tracking-wider">{t('state')}</label>
                       <input
                         type="text"
                         required
@@ -417,7 +418,7 @@ export const CheckoutPage: React.FC = () => {
                       />
                     </div>
                     <div className="flex flex-col gap-1">
-                      <label className="text-brand-muted font-semibold uppercase text-[10px] tracking-wider">Zip Code</label>
+                      <label className="text-brand-muted font-semibold uppercase text-[10px] tracking-wider">{t('zipCode')}</label>
                       <input
                         type="text"
                         required
@@ -439,7 +440,7 @@ export const CheckoutPage: React.FC = () => {
                       id="save-default-check"
                     />
                     <label htmlFor="save-default-check" className="text-xs text-brand-muted cursor-pointer">
-                      Save this address to my Saved Profiles
+                      {t('saveAddressProfile')}
                     </label>
                   </div>
 
@@ -448,7 +449,7 @@ export const CheckoutPage: React.FC = () => {
                     type="submit"
                     className="bg-brand-maroon hover:bg-brand-wine text-brand-cream font-semibold py-2.5 px-6 rounded-sm transition-colors cursor-pointer self-start"
                   >
-                    Save Address Profile
+                    {t('saveAddressProfile')}
                   </motion.button>
                 </motion.form>
               )}
@@ -459,7 +460,7 @@ export const CheckoutPage: React.FC = () => {
           <div className="bg-brand-ivory rounded-sm border border-brand-pink p-6 flex flex-col gap-4">
             <h2 className="font-serif font-semibold text-xl text-brand-maroon flex items-center gap-2.5">
               <span className="w-6 h-6 rounded-sm bg-brand-maroon text-brand-gold-light text-xs flex items-center justify-center font-mono font-semibold">2</span>
-              Payment Method (Simulated)
+              {t('paymentMethodSim')}
             </h2>
 
             <div className="flex flex-col gap-3">
@@ -480,7 +481,7 @@ export const CheckoutPage: React.FC = () => {
                 />
                 <div className="flex-1 text-xs">
                   <span className="font-semibold text-brand-maroon text-sm flex items-center gap-1.5">
-                    <CreditCard size={15} className="text-brand-gold" /> Credit / Debit Card
+                    <CreditCard size={15} className="text-brand-gold" /> {t('creditDebitCard')}
                   </span>
                   <span className="text-brand-muted block mt-0.5">Simulated card authorization gateway</span>
 
@@ -552,7 +553,7 @@ export const CheckoutPage: React.FC = () => {
                 />
                 <div className="text-xs flex-1">
                   <span className="font-semibold text-brand-maroon text-sm flex items-center gap-1.5">
-                    <Smartphone size={15} className="text-brand-gold" /> UPI (Instant Transfer)
+                    <Smartphone size={15} className="text-brand-gold" /> {t('upiInstant')}
                   </span>
                   <span className="text-brand-muted block mt-0.5">Pay with any UPI application</span>
                   <AnimatePresence>
@@ -588,7 +589,7 @@ export const CheckoutPage: React.FC = () => {
                 />
                 <div className="text-xs">
                   <span className="font-semibold text-brand-maroon text-sm flex items-center gap-1.5">
-                    <Banknote size={15} className="text-brand-gold" /> Cash on Delivery (COD)
+                    <Banknote size={15} className="text-brand-gold" /> {t('cashOnDelivery')}
                   </span>
                   <span className="text-brand-muted block mt-0.5">Pay upon delivery of your ribboned presentation box</span>
                 </div>
@@ -606,7 +607,7 @@ export const CheckoutPage: React.FC = () => {
         >
           <div className="bg-brand-ivory rounded-sm border border-brand-pink p-6 flex flex-col gap-4 text-xs font-sans">
             <h3 className="font-serif font-semibold text-lg text-brand-maroon border-b border-brand-pink/60 pb-3">
-              Order Basket
+              {t('orderBasket')}
             </h3>
 
             <div className="flex flex-col gap-3 max-h-56 overflow-y-auto pr-1">
@@ -630,21 +631,21 @@ export const CheckoutPage: React.FC = () => {
             <hr className="border-brand-pink/60" />
 
             <div className="flex justify-between text-brand-muted font-mono tabular-nums">
-              <span>Registry Subtotal</span>
+              <span>{t('registrySubtotal')}</span>
               <span>₹{subtotal}</span>
             </div>
 
             {promoApplied && (
               <div className="flex justify-between text-brand-rose font-mono tabular-nums">
-                <span>Coupon ({promoApplied.code})</span>
+                <span>{t('privilegeDiscount')} ({promoApplied.code})</span>
                 <span>-₹{Math.round(discount)}</span>
               </div>
             )}
 
             <div className="flex justify-between text-brand-muted font-mono tabular-nums">
-              <span>Express Dispatch</span>
+              <span>{t('expressDispatch')}</span>
               {shippingCost === 0 ? (
-                <span className="text-emerald-800 font-semibold font-sans">Complimentary</span>
+                <span className="text-emerald-800 font-semibold font-sans">{t('complimentary')}</span>
               ) : (
                 <span>₹{shippingCost}</span>
               )}
@@ -653,7 +654,7 @@ export const CheckoutPage: React.FC = () => {
             <hr className="border-brand-pink/60" />
 
             <div className="flex justify-between text-sm font-semibold text-brand-maroon font-mono tabular-nums">
-              <span>Grand Total</span>
+              <span>{t('grandTotal')}</span>
               <span className="text-base text-brand-maroon">₹{Math.round(total)}</span>
             </div>
 
@@ -663,13 +664,13 @@ export const CheckoutPage: React.FC = () => {
               onClick={handlePlaceOrderSubmit}
               className="w-full bg-brand-maroon hover:bg-brand-wine text-brand-gold-light font-semibold py-3.5 rounded-sm border border-brand-gold/50 transition-colors text-center uppercase tracking-wider mt-2 cursor-pointer"
             >
-              Place Order
+              {t('placeOrder')}
             </motion.button>
 
             <div className="flex gap-2 items-start border-t border-brand-pink/50 pt-4 mt-1 text-[10px] text-brand-muted leading-normal">
               <ShieldCheck size={15} className="text-brand-gold shrink-0 mt-0.5" />
               <span>
-                This is a simulated checkout preview. No real currency or payment card will be charged.
+                {t('simulatedCheckoutNote')}
               </span>
             </div>
           </div>

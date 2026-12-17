@@ -12,6 +12,8 @@ import { motion, AnimatePresence, MotionConfig } from 'motion/react';
 import { Crown } from 'lucide-react';
 import { ROYAL_EASE } from './lib/motion';
 import { RoyalScrollBackdrop } from './components/RoyalScrollBackdrop';
+import { LanguagePrompt } from './components/LanguagePrompt';
+import { LanguageCode, isValidLanguageCode, translate } from './lib/i18n';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -19,6 +21,15 @@ interface ErrorBoundaryProps {
 
 interface ErrorBoundaryState {
   hasError: boolean;
+}
+
+function getStoredLanguage(): LanguageCode {
+  try {
+    const val = window.localStorage.getItem('fc_language');
+    return isValidLanguageCode(val) ? val : 'en';
+  } catch {
+    return 'en';
+  }
 }
 
 class RootErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundaryState> {
@@ -35,6 +46,7 @@ class RootErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundar
 
   render() {
     if (this.state.hasError) {
+      const lang = getStoredLanguage();
       return (
         <div className="min-h-screen bg-brand-cream text-brand-dark flex items-center justify-center p-6">
           <div className="max-w-md w-full bg-brand-ivory border border-brand-gold/50 rounded-sm p-8 text-center shadow-lg">
@@ -45,14 +57,14 @@ class RootErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundar
               FavWish
             </h1>
             <p className="text-xs text-brand-muted leading-relaxed mb-5">
-              We updated the storefront while your session was open. Please reload to fetch the latest collection.
+              {translate(lang, 'errorBoundaryMsg')}
             </p>
             <button
               type="button"
               onClick={() => window.location.reload()}
               className="bg-brand-maroon hover:bg-brand-wine text-brand-gold-light text-xs font-semibold px-6 py-2.5 rounded-sm transition-colors cursor-pointer"
             >
-              Reload Storefront
+              {translate(lang, 'reloadStorefront')}
             </button>
           </div>
         </div>
@@ -112,6 +124,76 @@ const MainLayout: React.FC = () => {
   );
 };
 
+const AppShell: React.FC<{ loading: boolean }> = ({ loading }) => {
+  const { t, hasChosenLanguage } = useApp();
+  return (
+    <AnimatePresence mode="wait">
+      {loading ? (
+        <motion.div
+          key="loading-screen"
+          className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-brand-maroon text-brand-cream"
+          initial={{ opacity: 1 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0, scale: 1.02, transition: { duration: 0.45, ease: ROYAL_EASE } }}
+        >
+          <motion.div
+            initial={{ opacity: 0, y: 14, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ duration: 0.65, ease: ROYAL_EASE }}
+            className="flex flex-col items-center border border-brand-gold-bright/40 px-12 py-10 bg-brand-wine/40 shadow-2xl"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.7, rotate: -8 }}
+              animate={{ opacity: 1, scale: 1, rotate: 0 }}
+              transition={{ duration: 0.6, delay: 0.1, ease: ROYAL_EASE }}
+              className="w-14 h-14 flex items-center justify-center border border-brand-gold-bright/60 bg-brand-maroon mb-5"
+            >
+              <Crown className="w-7 h-7 text-brand-gold-bright" strokeWidth={1.6} />
+            </motion.div>
+
+            <motion.h1
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, delay: 0.2, ease: ROYAL_EASE }}
+              className="font-serif text-4xl font-semibold text-brand-cream tracking-wide"
+            >
+              FavWish
+            </motion.h1>
+
+            <motion.div
+              initial={{ scaleX: 0 }}
+              animate={{ scaleX: 1 }}
+              transition={{ duration: 0.55, delay: 0.3, ease: ROYAL_EASE }}
+              className="w-14 h-px bg-brand-gold-bright/75 my-3 origin-center"
+            />
+
+            <motion.p
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ duration: 0.5, delay: 0.4 }}
+              className="text-[11px] font-medium text-brand-gold-light tracking-[0.24em] uppercase"
+            >
+              {t('brandTagline')}
+            </motion.p>
+          </motion.div>
+        </motion.div>
+      ) : !hasChosenLanguage ? (
+        <LanguagePrompt key="language-prompt" />
+      ) : (
+        <motion.div
+          key="main-app"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.45, ease: ROYAL_EASE }}
+          className="w-full h-full"
+        >
+          <MainLayout />
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+};
+
 export default function App() {
   const [loading, setLoading] = useState(true);
 
@@ -126,68 +208,7 @@ export default function App() {
     <RootErrorBoundary>
       <MotionConfig reducedMotion="user">
         <AppProvider>
-          <AnimatePresence mode="wait">
-            {loading ? (
-              <motion.div
-                key="loading-screen"
-                className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-brand-maroon text-brand-cream"
-                initial={{ opacity: 1 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0, scale: 1.02, transition: { duration: 0.45, ease: ROYAL_EASE } }}
-              >
-                <motion.div
-                  initial={{ opacity: 0, y: 14, scale: 0.96 }}
-                  animate={{ opacity: 1, y: 0, scale: 1 }}
-                  transition={{ duration: 0.65, ease: ROYAL_EASE }}
-                  className="flex flex-col items-center border border-brand-gold-bright/40 px-12 py-10 bg-brand-wine/40 shadow-2xl"
-                >
-                  <motion.div
-                    initial={{ opacity: 0, scale: 0.7, rotate: -8 }}
-                    animate={{ opacity: 1, scale: 1, rotate: 0 }}
-                    transition={{ duration: 0.6, delay: 0.1, ease: ROYAL_EASE }}
-                    className="w-14 h-14 flex items-center justify-center border border-brand-gold-bright/60 bg-brand-maroon mb-5"
-                  >
-                    <Crown className="w-7 h-7 text-brand-gold-bright" strokeWidth={1.6} />
-                  </motion.div>
-
-                  <motion.h1
-                    initial={{ opacity: 0, y: 6 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.5, delay: 0.2, ease: ROYAL_EASE }}
-                    className="font-serif text-4xl font-semibold text-brand-cream tracking-wide"
-                  >
-                    FavWish
-                  </motion.h1>
-
-                  <motion.div
-                    initial={{ scaleX: 0 }}
-                    animate={{ scaleX: 1 }}
-                    transition={{ duration: 0.55, delay: 0.3, ease: ROYAL_EASE }}
-                    className="w-14 h-px bg-brand-gold-bright/75 my-3 origin-center"
-                  />
-
-                  <motion.p
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    transition={{ duration: 0.5, delay: 0.4 }}
-                    className="text-[11px] font-medium text-brand-gold-light tracking-[0.24em] uppercase"
-                  >
-                    Make Every Moment Worth Gifting
-                  </motion.p>
-                </motion.div>
-              </motion.div>
-            ) : (
-              <motion.div
-                key="main-app"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                transition={{ duration: 0.45, ease: ROYAL_EASE }}
-                className="w-full h-full"
-              >
-                <MainLayout />
-              </motion.div>
-            )}
-          </AnimatePresence>
+          <AppShell loading={loading} />
         </AppProvider>
       </MotionConfig>
     </RootErrorBoundary>
